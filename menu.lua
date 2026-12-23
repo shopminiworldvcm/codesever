@@ -8935,6 +8935,7 @@ threadpool:work(function()
 						local appData = os and os.getenv and os.getenv("APPDATA")
 						local paths = {
 							"/storage/emulated/0/Android/data/com.playmini.miniworld/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
+							"/storage/emulated/0/Android/data/com.miniworldgame.creata.vn/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
 							"files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
 							"miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
 							"data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2"
