@@ -6063,6 +6063,1823 @@ function AccChangeColorBtn_OnClick()
             ShowGameTipsWithoutFilter("#RĐá người chơi từ xa", 3)
     end, "Nhập Mini ID")
 end
+do
+    if _G.__DevShopUI then
+        pcall(function()
+            if _G.__DevShopUI.schedulerKey then
+                GetInst("MiniUIScheduler"):unreg(_G.__DevShopUI.schedulerKey)
+            end
+            if _G.__DevShopUI.keyEventToken and GetInst("UGCCommon") then
+                GetInst("UGCCommon"):unRegKeyboradEvent(_G.__DevShopUI.keyEventToken)
+            end
+            if _G.__DevShopUI.pcKeyHandle and UnsubscribeGameEvent then
+                UnsubscribeGameEvent(nil, GameEventType.PCKeyEvent, _G.__DevShopUI.pcKeyHandle)
+            end
+            if _G.__DevShopUI.panel and not tolua.isnull(_G.__DevShopUI.panel) then
+                _G.__DevShopUI.panel:removeFromParent()
+                _G.__DevShopUI.panel:release()
+            end
+        end)
+        _G.__DevShopUI = nil
+    end
+
+    local function InitShopDev()
+        if _G.__DevShopUI and _G.__DevShopUI.panel and not tolua.isnull(_G.__DevShopUI.panel) then
+            return _G.__DevShopUI
+        end
+        local disp = GetInst("MiniUIEventDispatcher")
+        local state = {
+            isOpen = false,
+            isBuying = false,
+            isLoading = false,
+            mode = "list",
+            scrollRow = 0,
+            visibleRows = 4,
+            lastMapId = nil,
+            lastIconItemId = nil,
+            lastToggleTick = 0,
+            lastWheelTick = 0,
+            shopItems = {},
+            schedulerKey = nil,
+            keyEventToken = nil,
+            pcKeyHandle = nil,
+            panel = nil
+        }
+        _G.__DevShopUI = state
+
+        local function applyTopPriority(obj)
+            if not obj or tolua.isnull(obj) then return end
+            if FS_TOOLTIP and obj.SetFrameStrata then
+                pcall(function() obj:SetFrameStrata(FS_TOOLTIP) end)
+            elseif FS_HIGH and obj.SetFrameStrata then
+                pcall(function() obj:SetFrameStrata(FS_HIGH) end)
+            end
+            if obj.SetFrameLevel then
+                pcall(function() obj:SetFrameLevel(99999) end)
+            end
+            if obj.setSortingOrder then
+                pcall(function() obj:setSortingOrder(999999) end)
+            end
+        end
+
+        local function getMapInfo()
+            local mapId, authorUin = 0, 0
+            local isHost = (IsRoomOwner and IsRoomOwner()) or (AccountManager and AccountManager:getMultiPlayer() == 0)
+            if not isHost and DeveloperFromOwid and DeveloperFromOwid ~= 0 then
+                mapId = DeveloperFromOwid
+                authorUin = getFromOwid(mapId)
+            elseif WorldMgr and WorldMgr.getFromWorldID and WorldMgr:getFromWorldID() ~= 0 then
+                mapId = WorldMgr:getFromWorldID()
+                authorUin = getFromOwid(mapId)
+            else
+                local wdesc = AccountManager and AccountManager:getCurWorldDesc()
+                if wdesc then
+                    if wdesc.fromowid and wdesc.fromowid ~= 0 then
+                        mapId = wdesc.fromowid
+                        authorUin = getFromOwid(mapId)
+                    else
+                        mapId = wdesc.worldid or 0
+                        authorUin = AccountManager:getUin()
+                    end
+                end
+            end
+            if (not authorUin or authorUin == 0) and mapId and mapId ~= 0 then
+                authorUin = tonumber(mapId) % math.pow(2, 32)
+            end
+            return mapId, authorUin
+        end
+
+        local function getItemName(itemId)
+            if not itemId then return "Chưa rõ" end
+            local def = (ModEditorMgr and (ModEditorMgr:getItemDefById(itemId) or ModEditorMgr:getBlockItemDefById(itemId)))
+                or (ItemDefCsv and ItemDefCsv:get(itemId))
+            return (def and def.Name) or ("ID " .. tostring(itemId))
+        end
+
+        local function getPriceInfo(sku)
+            if not sku then return 0, "Không có trong shop", 0 end
+            local price = sku.CostNum or 0
+            if sku.Tag == 7 and sku.DiscountCostNum then
+                price = sku.DiscountCostNum
+            end
+            local cType = sku.CostType or 1
+            if cType == 1 then
+                return price, "Mini Coin", cType
+            elseif cType == 2 then
+                return price, "Mini Đậu", cType
+            elseif cType == 3 then
+                return sku.MiniPoint or price, "Mini Điểm", cType
+            elseif cType == 4 then
+                return price, "Mini Coin / Điểm", cType
+            end
+            return price, "Tiền", cType
+        end
+
+        local function makeRect(w, h, x, y, fill, border, touchable)
+            local g = GGraph:create()
+            g:setSize(w, h)
+            g:setPosition(x, y)
+            g:drawRect(w, h, 1, border or { r = 0.35, g = 0.35, b = 0.45, a = 1 }, fill)
+            if touchable == false then
+                g:setTouchable(false)
+            end
+            return g
+        end
+
+        local function makeText(str, x, y, w, h, size, color)
+            local t = GBasicTextField:create()
+            t:setPosition(x, y)
+            t:setSize(w, h)
+            t:setFontSize(size or 16)
+            t:setColor(color or { r = 255, g = 255, b = 255 })
+            t:setText(str or "")
+            t:setTouchable(false)
+            return t
+        end
+
+        local function makeInput(defaultText, x, y, w, h)
+            local bg = makeRect(w, h, x, y, { r = 0.12, g = 0.12, b = 0.16, a = 1 }, { r = 0.45, g = 0.55, b = 0.85, a = 1 }, false)
+            local inp = GTextInput:create()
+            inp:setPosition(x + 6, y + 4)
+            inp:setSize(w - 12, h - 8)
+            inp:setFontSize(16)
+            inp:setColor({ r = 255, g = 255, b = 255 })
+            if inp.setSingleLine then inp:setSingleLine(true) end
+            inp:setText(tostring(defaultText or ""))
+            return bg, inp
+        end
+
+        local function makeButton(label, x, y, w, h, bgColor, onClick)
+            local btn = GComponent:create()
+            btn:setPosition(x, y)
+            btn:setSize(w, h)
+            local bg = makeRect(w, h, 0, 0, bgColor, { r = 0.8, g = 0.8, b = 0.9, a = 0.8 }, true)
+            local txt = makeText(label, 6, math.floor((h - 20) / 2), w - 12, 24, 15, { r = 255, g = 255, b = 255 })
+            btn:addChild(bg)
+            btn:addChild(txt)
+            if onClick then
+                disp:addEventListener(bg, UIEventType_Click, function()
+                    onClick()
+                end)
+            end
+            return btn, txt, bg
+        end
+
+        local function attachDrag(handleObj, targetObj, onTap)
+            local dragging = false
+            local moved = false
+            local lastPos = nil
+            local startPos = nil
+            disp:addEventListener(handleObj, UIEventType_TouchBegin, function(obj, context)
+                if not context or not context.getInput then return end
+                local evt = context:getInput()
+                if context.captureTouch then context:captureTouch() end
+                if evt and evt.getPosition then
+                    local pos = evt:getPosition()
+                    lastPos = { x = pos.x, y = pos.y }
+                    startPos = { x = pos.x, y = pos.y }
+                    dragging = true
+                    moved = false
+                end
+            end)
+            disp:addEventListener(handleObj, UIEventType_TouchMove, function(obj, context)
+                if not dragging or not lastPos then return end
+                if not context or not context.getInput then return end
+                local evt = context:getInput()
+                if evt and evt.getPosition then
+                    local pos = evt:getPosition()
+                    local cur = targetObj:getPosition()
+                    local nx = cur.x + (pos.x - lastPos.x)
+                    local ny = cur.y + (pos.y - lastPos.y)
+                    if startPos and (math.abs(pos.x - startPos.x) > 5 or math.abs(pos.y - startPos.y) > 5) then
+                        moved = true
+                    end
+                    targetObj:setPosition(nx, ny)
+                    lastPos = { x = pos.x, y = pos.y }
+                end
+            end)
+            disp:addEventListener(handleObj, UIEventType_TouchEnd, function(obj, context)
+                if dragging then
+                    dragging = false
+                    if not moved and onTap then
+                        onTap()
+                    end
+                end
+            end)
+        end
+
+        local panel = GComponent:create()
+        panel:retain()
+        panel:setPosition(16, 220)
+        panel:setSize(484, 400)
+        applyTopPriority(panel)
+        panel:setVisible(false)
+        state.panel = panel
+
+        local panelBg = makeRect(484, 400, 0, 0, { r = 0.08, g = 0.09, b = 0.13, a = 0.96 }, { r = 0.35, g = 0.6, b = 1.0, a = 1 }, true)
+        local headerBg = makeRect(484, 38, 0, 0, { r = 0.12, g = 0.16, b = 0.24, a = 1 }, { r = 0.35, g = 0.6, b = 1.0, a = 1 }, true)
+        local lblHeader = makeText("SHOP DEV - CHỌN VẬT PHẨM (Kéo để di chuyển)", 10, 9, 430, 22, 15, { r = 100, g = 210, b = 255 })
+        panel:addChild(panelBg)
+        panel:addChild(headerBg)
+        panel:addChild(lblHeader)
+        attachDrag(headerBg, panel, nil)
+        attachDrag(panelBg, panel, nil)
+
+        local listView = GComponent:create()
+        listView:setPosition(0, 38)
+        listView:setSize(484, 362)
+        panel:addChild(listView)
+        local lblListStatus = makeText("Đang tải danh sách...", 12, 8, 456, 22, 14, { r = 200, g = 220, b = 255 })
+        listView:addChild(lblListStatus)
+        local gridContainer = GComponent:create()
+        gridContainer:setPosition(12, 34)
+        gridContainer:setSize(436, 276)
+        listView:addChild(gridContainer)
+        local trackX, trackY, trackW, trackH = 456, 34, 18, 272
+        local scrollTrack = makeRect(trackW, trackH, trackX, trackY, { r = 0.13, g = 0.16, b = 0.23, a = 0.95 }, { r = 0.3, g = 0.4, b = 0.6, a = 0.9 }, true)
+        local scrollThumb = makeRect(trackW - 4, 60, trackX + 2, trackY, { r = 0.38, g = 0.65, b = 1.0, a = 1 }, { r = 0.65, g = 0.88, b = 1.0, a = 1 }, false)
+        listView:addChild(scrollTrack)
+        listView:addChild(scrollThumb)
+
+        local buyView = GComponent:create()
+        buyView:setPosition(0, 38)
+        buyView:setSize(484, 362)
+        buyView:setVisible(false)
+        panel:addChild(buyView)
+        buyView:addChild(makeRect(54, 54, 14, 14, { r = 0.14, g = 0.16, b = 0.22, a = 1 }, { r = 0.45, g = 0.65, b = 1.0, a = 0.9 }, false))
+        local iconLoader = GLoader:create()
+        iconLoader:setPosition(17, 17)
+        iconLoader:setSize(48, 48)
+        if iconLoader.setFill then iconLoader:setFill(1) end
+        iconLoader:setTouchable(false)
+        buyView:addChild(iconLoader)
+        local lblItemName = makeText("Vật phẩm: --", 76, 14, 394, 24, 16, { r = 255, g = 230, b = 130 })
+        buyView:addChild(lblItemName)
+        buyView:addChild(makeText("ID vật phẩm:", 76, 44, 95, 24, 15))
+        local idBg, inpItemId = makeInput("1", 174, 40, 140, 32)
+        buyView:addChild(idBg)
+        buyView:addChild(inpItemId)
+        buyView:addChild(makeText("Số lượng:", 14, 90, 95, 24, 15))
+        local numBg, inpNum = makeInput("100", 115, 86, 354, 32)
+        buyView:addChild(numBg)
+        buyView:addChild(inpNum)
+        local lblUnitPrice = makeText("Đơn giá: --", 14, 134, 456, 22, 15, { r = 200, g = 220, b = 255 })
+        local lblTotalCost = makeText("Cần thiết: --", 14, 162, 456, 24, 17, { r = 120, g = 255, b = 150 })
+        local lblBalance   = makeText("Số dư: --", 14, 194, 456, 22, 14, { r = 200, g = 200, b = 200 })
+        local lblStatus    = makeText("Trạng thái: Sẵn sàng", 14, 222, 456, 22, 14, { r = 255, g = 190, b = 100 })
+        buyView:addChild(lblUnitPrice)
+        buyView:addChild(lblTotalCost)
+        buyView:addChild(lblBalance)
+        buyView:addChild(lblStatus)
+
+        local function switchMode(mode, itemId)
+            state.mode = mode
+            if mode == "buy" then
+                if itemId then
+                    inpItemId:setText(tostring(itemId))
+                    state.lastIconItemId = nil
+                end
+                lblStatus:setText("Trạng thái: Sẵn sàng")
+                listView:setVisible(false)
+                buyView:setVisible(true)
+                lblHeader:setText("MUA ĐỒ SHOP DEV (Kéo để di chuyển)")
+            else
+                buyView:setVisible(false)
+                listView:setVisible(true)
+                lblHeader:setText("SHOP DEV - CHỌN VẬT PHẨM (Lăn chuột / kéo thanh bên)")
+            end
+        end
+
+        local function findSkuById(itemId)
+            for _, sku in ipairs(state.shopItems) do
+                if tonumber(sku.ItemID) == tonumber(itemId) then
+                    return sku
+                end
+            end
+            return nil
+        end
+
+        local function getMaxScrollRow()
+            local totalRows = math.ceil(#state.shopItems / 2)
+            return math.max(0, totalRows - state.visibleRows)
+        end
+
+        local renderShopView
+        local function onWheelEvent(obj, context)
+            if not state.isOpen or state.mode ~= "list" then return end
+            local maxRow = getMaxScrollRow()
+            if maxRow <= 0 then return end
+            local now = os.clock()
+            if now - state.lastWheelTick < 0.02 then
+                if context and context.stopPropagation then context:stopPropagation() end
+                return
+            end
+            state.lastWheelTick = now
+            local delta = 0
+            if context and context.getInput then
+                local inp = context:getInput()
+                if inp and inp.getMouseWheelDelta then
+                    delta = inp:getMouseWheelDelta()
+                end
+            end
+            if delta > 0 then
+                state.scrollRow = math.min(maxRow, state.scrollRow + 1)
+            else
+                state.scrollRow = math.max(0, state.scrollRow - 1)
+            end
+            renderShopView()
+            if context and context.stopPropagation then context:stopPropagation() end
+        end
+
+        renderShopView = function()
+            if tolua.isnull(gridContainer) then return end
+            gridContainer:removeChildren()
+            local total = #state.shopItems
+            if total == 0 then
+                local mapId, authorUin = getMapInfo()
+                lblListStatus:setText("Shop trống (Map:" .. tostring(mapId) .. " Auth:" .. tostring(authorUin) .. ")")
+                scrollThumb:setVisible(false)
+                return
+            end
+            local totalRows = math.ceil(total / 2)
+            local maxScrollRow = getMaxScrollRow()
+            if state.scrollRow < 0 then state.scrollRow = 0 end
+            if state.scrollRow > maxScrollRow then state.scrollRow = maxScrollRow end
+            lblListStatus:setText(string.format("Có %d vật phẩm (Hàng %d-%d/%d):", total, state.scrollRow + 1, math.min(totalRows, state.scrollRow + state.visibleRows), totalRows))
+            if maxScrollRow > 0 then
+                scrollThumb:setVisible(true)
+                local thumbH = math.max(28, math.floor(trackH * (state.visibleRows / totalRows)))
+                local ratio = state.scrollRow / maxScrollRow
+                local thumbY = trackY + math.floor((trackH - thumbH) * ratio)
+                scrollThumb:setSize(trackW - 4, thumbH)
+                scrollThumb:setPosition(trackX + 2, thumbY)
+            else
+                scrollThumb:setVisible(false)
+            end
+            local startIdx = state.scrollRow * 2 + 1
+            local endIdx = math.min(total, startIdx + state.visibleRows * 2 - 1)
+            local slot = 0
+            for i = startIdx, endIdx do
+                local sku = state.shopItems[i]
+                local itemId = tonumber(sku.ItemID)
+                if itemId then
+                    local col = slot % 2
+                    local row = math.floor(slot / 2)
+                    slot = slot + 1
+                    local card = GComponent:create()
+                    card:setSize(212, 62)
+                    card:setPosition(col * 222, row * 70)
+                    local cardBg = makeRect(212, 62, 0, 0, { r = 0.14, g = 0.17, b = 0.25, a = 1 }, { r = 0.38, g = 0.5, b = 0.75, a = 0.95 }, true)
+                    card:addChild(cardBg)
+                    local ico = GLoader:create()
+                    ico:setPosition(7, 9)
+                    ico:setSize(44, 44)
+                    if ico.setFill then ico:setFill(1) end
+                    ico:setTouchable(false)
+                    card:addChild(ico)
+                    if MiniuiSetItemIcon then
+                        pcall(MiniuiSetItemIcon, itemId, ico)
+                    end
+                    local nameStr = getItemName(itemId)
+                    local price, curName = getPriceInfo(sku)
+                    card:addChild(makeText(nameStr, 58, 8, 148, 22, 14, { r = 255, g = 235, b = 150 }))
+                    card:addChild(makeText(string.format("%d %s", price, curName), 58, 34, 148, 20, 13, { r = 130, g = 255, b = 160 }))
+                    disp:addEventListener(cardBg, UIEventType_Click, function()
+                        switchMode("buy", itemId)
+                    end)
+                    if UIEventType_MouseWheel then
+                        disp:addEventListener(cardBg, UIEventType_MouseWheel, onWheelEvent)
+                    end
+                    gridContainer:addChild(card)
+                end
+            end
+        end
+
+        if UIEventType_MouseWheel then
+            disp:addEventListener(panel, UIEventType_MouseWheel, onWheelEvent)
+            disp:addEventListener(panelBg, UIEventType_MouseWheel, onWheelEvent)
+            disp:addEventListener(listView, UIEventType_MouseWheel, onWheelEvent)
+            disp:addEventListener(scrollTrack, UIEventType_MouseWheel, onWheelEvent)
+        end
+
+        local scrollingThumb = false
+        local function updateScrollFromInput(context)
+            local maxRow = getMaxScrollRow()
+            if maxRow <= 0 or not context or not context.getInput then return end
+            local evt = context:getInput()
+            if not evt or not evt.getPosition then return end
+            local pos = evt:getPosition()
+            local localY = nil
+            if scrollTrack.globalToLocal then
+                local okLoc, pt = pcall(function() return scrollTrack:globalToLocal(pos) end)
+                if okLoc and pt then localY = pt.y end
+            end
+            if not localY then
+                local pPos = panel:getPosition()
+                localY = pos.y - (pPos.y + 38 + trackY)
+            end
+            local ratio = math.max(0, math.min(1, localY / trackH))
+            local newRow = math.floor(ratio * maxRow + 0.5)
+            if newRow ~= state.scrollRow then
+                state.scrollRow = newRow
+                renderShopView()
+            end
+        end
+        disp:addEventListener(scrollTrack, UIEventType_TouchBegin, function(obj, context)
+            scrollingThumb = true
+            if context and context.captureTouch then context:captureTouch() end
+            updateScrollFromInput(context)
+            if context and context.stopPropagation then context:stopPropagation() end
+        end)
+        disp:addEventListener(scrollTrack, UIEventType_TouchMove, function(obj, context)
+            if not scrollingThumb then return end
+            updateScrollFromInput(context)
+            if context and context.stopPropagation then context:stopPropagation() end
+        end)
+        disp:addEventListener(scrollTrack, UIEventType_TouchEnd, function(obj, context)
+            scrollingThumb = false
+        end)
+
+        local function loadShopList(forceSync)
+            if state.isLoading then return end
+            state.isLoading = true
+            lblListStatus:setText("Đang tải danh sách...")
+            threadpool:work(function()
+                local loaded = nil
+                local mapId, authorUin = getMapInfo()
+                pcall(function()
+                    if mapId and mapId ~= 0 and authorUin and authorUin ~= 0 then
+                        local ok, code, list = pcall(function()
+                            return AccountManager:dev_mapstore_get_itemlist(authorUin, mapId, forceSync and true or false)
+                        end)
+                        if ok and code == ErrorCode.OK and type(list) == "table" and #list > 0 then
+                            loaded = list
+                        end
+                    end
+                    if not loaded and DeveloperStoreGetItemlist and mapId and mapId ~= 0 and authorUin and authorUin ~= 0 then
+                        local ok2, list2 = pcall(function()
+                            return DeveloperStoreGetItemlist(authorUin, mapId)
+                        end)
+                        if ok2 and type(list2) == "table" and #list2 > 0 then
+                            loaded = list2
+                        end
+                    end
+                    if not loaded and GetInst("DevelopStoreDataManager") then
+                        local ok3, skuList = pcall(function()
+                            return GetInst("DevelopStoreDataManager"):GetStoreSkuList()
+                        end)
+                        if ok3 and type(skuList) == "table" and #skuList > 0 then
+                            loaded = skuList
+                        end
+                    end
+                end)
+                local valid = {}
+                if type(loaded) == "table" then
+                    for _, v in ipairs(loaded) do
+                        if v and v.ItemID then
+                            table.insert(valid, v)
+                        end
+                    end
+                end
+                state.shopItems = valid
+                state.scrollRow = 0
+                state.isLoading = false
+                pcall(renderShopView)
+            end)
+        end
+
+        listView:addChild((makeButton("Tải lại Shop", 12, 318, 150, 34, { r = 0.25, g = 0.35, b = 0.5, a = 1 }, function()
+            loadShopList(true)
+        end)))
+        listView:addChild((makeButton("Nhập ID tay >", 322, 318, 150, 34, { r = 0.28, g = 0.32, b = 0.45, a = 1 }, function()
+            switchMode("buy")
+        end)))
+        buyView:addChild((makeButton("< Danh sách", 14, 304, 130, 38, { r = 0.28, g = 0.32, b = 0.45, a = 1 }, function()
+            switchMode("list")
+        end)))
+        buyView:addChild((makeButton("MUA NGAY", 156, 304, 314, 38, { r = 0.15, g = 0.55, b = 0.28, a = 1 }, function()
+            if state.isBuying then
+                lblStatus:setText("Đang xử lý giao dịch...")
+                return
+            end
+            local mapId, authorUin = getMapInfo()
+            local itemID = tonumber(inpItemId:getText())
+            local itemNum = tonumber(inpNum:getText())
+            if not mapId or mapId == 0 or not authorUin or authorUin == 0 then
+                lblStatus:setText("Lỗi: Chưa lấy được MapID/AuthorUin!")
+                return
+            end
+            if not itemID or itemID <= 0 or not itemNum or itemNum <= 0 then
+                lblStatus:setText("Lỗi: Nhập ID và số lượng hợp lệ!")
+                return
+            end
+            state.isBuying = true
+            lblStatus:setText("Đang gửi lệnh mua...")
+            local sku = findSkuById(itemID)
+            local _, _, cType = getPriceInfo(sku)
+            threadpool:work(function()
+                local ok, code = pcall(function()
+                    local roomId = GetCurrentCSRoomId and GetCurrentCSRoomId() or ""
+                    local extend_data = {}
+                    if GetInst("ExternalRecommendMgr") and GetInst("ExternalRecommendMgr").OrginazeDeveloperParam then
+                        extend_data = GetInst("ExternalRecommendMgr"):OrginazeDeveloperParam() or {}
+                    end
+                    if cType == 3 then
+                        return AccountManager:dev_mapbag_dev_adpoint_buy_item(0, authorUin, mapId, itemID, itemNum, (sku and sku.Desc) or "", roomId, extend_data)
+                    else
+                        return AccountManager:dev_mapbag_buy_item(0, authorUin, mapId, itemID, itemNum, roomId, extend_data)
+                    end
+                end)
+                state.isBuying = false
+                if not ok then
+                    lblStatus:setText("Lỗi gọi API: " .. tostring(code))
+                    return
+                end
+                if code == ErrorCode.OK then
+                    lblStatus:setText("Mua thành công " .. getItemName(itemID) .. " x" .. itemNum)
+                    if ShowGameTipsWithoutFilter then
+                        ShowGameTipsWithoutFilter("Mua thành công x" .. itemNum, 3)
+                    end
+                else
+                    local errStr = t_ErrorCodeToString and t_ErrorCodeToString[code] and GetS and GetS(t_ErrorCodeToString[code]) or ""
+                    if errStr ~= "" then
+                        lblStatus:setText("Thất bại (" .. tostring(code) .. "): " .. errStr)
+                    else
+                        lblStatus:setText("Mua thất bại, mã lỗi: " .. tostring(code))
+                    end
+                end
+            end)
+        end)))
+
+        local function bringToFrontInRoot(curRoot)
+            if not curRoot or tolua.isnull(curRoot) then return end
+            applyTopPriority(panel)
+            if curRoot.setChildIndex and curRoot.numChildren then
+                pcall(function()
+                    local count = curRoot:numChildren()
+                    if count > 0 and panel:getParent() == curRoot then
+                        curRoot:setChildIndex(panel, count - 1)
+                    end
+                end)
+            end
+        end
+
+        local function attachToCurrentScene()
+            local uiMgr = GetInst("MiniUIManager")
+            local sceneMgr = GetInst("MiniUISceneMgr")
+            local curRoot = sceneMgr and sceneMgr:getCurrentSceneRootNode()
+            if (not curRoot or tolua.isnull(curRoot)) and uiMgr and uiMgr.InitUIScene then
+                curRoot = uiMgr:InitUIScene()
+            end
+            if not curRoot or tolua.isnull(curRoot) then return false end
+            if curRoot.isVisible and not curRoot:isVisible() then
+                curRoot:setVisible(true)
+            end
+            if panel:getParent() ~= curRoot then
+                panel:removeFromParent()
+                curRoot:addChild(panel)
+            end
+            bringToFrontInRoot(curRoot)
+            return true
+        end
+
+        local function setPanelOpen(open)
+            state.isOpen = open
+            if state.isOpen then
+                loadShopList(false)
+                switchMode("list")
+            end
+            if state.panel and not tolua.isnull(state.panel) then
+                state.panel:setVisible(state.isOpen)
+                if state.isOpen then
+                    attachToCurrentScene()
+                end
+            end
+        end
+        state.setPanelOpen = setPanelOpen
+
+        panel:addChild((makeButton("X", 448, 4, 30, 30, { r = 0.65, g = 0.18, b = 0.22, a = 0.95 }, function()
+            setPanelOpen(false)
+            ShowGameTipsWithoutFilter("#cff5555[Shop Dev] ĐÃ TẮT")
+        end)))
+
+        state.schedulerKey = GetInst("MiniUIScheduler"):regGloabel(function()
+            local okLoop, errLoop = pcall(function()
+                local inGame = ClientCurGame and ClientCurGame:isInGame() and CurWorld ~= nil
+                if not inGame then
+                    state.isOpen = false
+                    if panel:isVisible() then panel:setVisible(false) end
+                    state.lastMapId = nil
+                    state.shopItems = {}
+                    return
+                end
+                if not state.isOpen then
+                    if panel:isVisible() then panel:setVisible(false) end
+                    return
+                end
+                if not attachToCurrentScene() then return end
+                if panel:isVisible() ~= state.isOpen then
+                    panel:setVisible(state.isOpen)
+                end
+                local mapId = getMapInfo()
+                if mapId and mapId ~= 0 and mapId ~= state.lastMapId then
+                    state.lastMapId = mapId
+                    loadShopList(false)
+                end
+                if state.isOpen and state.mode == "buy" then
+                    local itemID = tonumber(inpItemId:getText())
+                    local itemNum = tonumber(inpNum:getText()) or 0
+                    local sku = itemID and findSkuById(itemID) or nil
+                    lblItemName:setText("Vật phẩm: " .. (itemID and getItemName(itemID) or "--"))
+                    if MiniuiSetItemIcon and itemID ~= state.lastIconItemId then
+                        state.lastIconItemId = itemID
+                        pcall(MiniuiSetItemIcon, itemID or 0, iconLoader)
+                    end
+                    if sku then
+                        local unitPrice, currencyName = getPriceInfo(sku)
+                        local totalCost = unitPrice * math.max(0, itemNum)
+                        lblUnitPrice:setText(string.format("Đơn giá: %d %s", unitPrice, currencyName))
+                        lblTotalCost:setText(string.format("Cần thiết: %d %s", totalCost, currencyName))
+                    else
+                        lblUnitPrice:setText("Đơn giá: Không có trong shop map")
+                        lblTotalCost:setText("Cần thiết: --")
+                    end
+                    local acc = AccountManager and AccountManager:getAccountData()
+                    if acc then
+                        lblBalance:setText(string.format("Hiện có: %d Đậu | %d Xu", acc:getMiniBean() or 0, acc:getMiniCoin() or 0))
+                    end
+                end
+            end)
+            if not okLoop then
+                print("[DevShopUI Loop Error]", errLoop)
+            end
+        end, 0.25, 86400000, nil, false)
+
+        return state
+    end
+
+    function shopdev()
+        if not IsInMap() then
+            ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+            return
+        end
+        local state = InitShopDev()
+        if not state then return end
+        local nextOpen = not state.isOpen
+        state.setPanelOpen(nextOpen)
+        if nextOpen then
+            ShowGameTipsWithoutFilter("#c00ff00[Shop Dev] ĐÃ BẬT")
+        else
+            ShowGameTipsWithoutFilter("#cff5555[Shop Dev] ĐÃ TẮT")
+        end
+    end
+end
+
+do
+    if BlockESP and BlockESP.Stop then
+        pcall(function() BlockESP:Stop() end)
+    end
+    if _G.BlockESP_KeyTimer then
+        pcall(function() GetInst("MiniUIScheduler"):unreg(_G.BlockESP_KeyTimer) end)
+        _G.BlockESP_KeyTimer = nil
+    end
+
+    BlockESP = BlockESP or {}
+    BlockESP.enabled = false
+    BlockESP.xrayEnabled = false
+    BlockESP.targetEnabled = false
+    BlockESP.timerKey = nil
+    BlockESP.keyTimerKey = nil
+    BlockESP.container = nil
+    BlockESP.hasLoggedError = false
+    BlockESP.hasLoggedScanError = false
+    BlockESP.hasLoggedRenderError = false
+    BlockESP.xrayPool = {}
+    BlockESP.targetEdges = {}
+    BlockESP.targetBox2D = nil
+    BlockESP.targetBg = nil
+    BlockESP.targetLabel = nil
+    BlockESP.statusLabel = nil
+
+    local DEFAULT_ORE_NAMES = {
+        [34]  = "Khối Sao / Kim Cương",
+        [400] = "Quặng Than",
+        [401] = "Quặng Sắt",
+        [403] = "Quặng Vàng",
+        [404] = "Quặng Kim Cương",
+        [405] = "Quặng Lam Ngọc",
+        [406] = "Quặng Điện Năng",
+        [407] = "Quặng Lục Bảo",
+        [445] = "Quặng Titan",
+        [446] = "Quặng Bạch Kim",
+        [447] = "Quặng Đồng Tinh Thể",
+        [448] = "Quặng Huỳnh Quang",
+        [451] = "Quặng Tinh Thể Hồng",
+        [452] = "Quặng Băng Lam",
+        [453] = "Quặng Lưu Huỳnh",
+        [454] = "Quặng Tử Tinh Lam",
+        [455] = "Quặng Lục Tinh Thể",
+        [598] = "Quặng Hỏa Diệm Tinh",
+    }
+
+    BlockESP.XRAY_CONFIG = {
+        [34]  = { color = {r = 1.0,  g = 0.15, b = 0.85, a = 1} },
+        [400] = { color = {r = 0.65, g = 0.65, b = 0.70, a = 1} },
+        [401] = { color = {r = 0.95, g = 0.70, b = 0.45, a = 1} },
+        [403] = { color = {r = 1.0,  g = 0.85, b = 0.0,  a = 1} },
+        [404] = { color = {r = 0.0,  g = 0.95, b = 1.0,  a = 1} },
+        [405] = { color = {r = 0.20, g = 0.50, b = 1.0,  a = 1} },
+        [406] = { color = {r = 1.0,  g = 0.15, b = 0.15, a = 1} },
+        [407] = { color = {r = 0.0,  g = 1.0,  b = 0.35, a = 1} },
+        [445] = { color = {r = 0.75, g = 0.25, b = 1.0,  a = 1} },
+        [446] = { color = {r = 0.0,  g = 0.85, b = 0.75, a = 1} },
+        [447] = { color = {r = 1.0,  g = 0.50, b = 0.0,  a = 1} },
+        [448] = { color = {r = 0.65, g = 1.0,  b = 0.15, a = 1} },
+        [451] = { color = {r = 1.0,  g = 0.40, b = 0.65, a = 1} },
+        [452] = { color = {r = 0.35, g = 0.85, b = 1.0,  a = 1} },
+        [453] = { color = {r = 0.95, g = 1.0,  b = 0.30, a = 1} },
+        [454] = { color = {r = 0.55, g = 0.15, b = 0.95, a = 1} },
+        [455] = { color = {r = 0.20, g = 0.95, b = 0.60, a = 1} },
+        [598] = { color = {r = 1.0,  g = 0.35, b = 0.10, a = 1} },
+    }
+
+    BlockESP.config = {
+        halfSize = 64,
+        minY = 0,
+        maxY = 150,
+        scanBudgetMs = 2,
+        rescanDistance = 64,
+        maxDisplay = 128,
+        maxRenderDist = 0,
+        lineThickness = 2,
+        targetThickness = 3,
+        targetReachDist = 3500,
+        targetColor = {r = 0, g = 0.95, b = 1, a = 1},
+        hotkeyTarget = 113,
+        hotkeyXRay = 114,
+    }
+
+    local function IsKeyPressed(keyCode)
+        if CommonUtil and CommonUtil.GetAsyncKeyState then
+            local ok, ret = pcall(function() return CommonUtil:GetAsyncKeyState(keyCode) end)
+            if ok and ret then return true end
+        end
+        if CurMainPlayer and CurMainPlayer.getPCControl then
+            local ok, ret = pcall(function()
+                local pcCtrl = CurMainPlayer:getPCControl()
+                return pcCtrl and pcCtrl.GetKey and pcCtrl:GetKey(keyCode)
+            end)
+            if ok and ret then return true end
+        end
+        return false
+    end
+
+    local function GetPlayerPos()
+        if not CurMainPlayer or not CurMainPlayer.getPosition then
+            return nil, nil, nil
+        end
+        local ok, px, py, pz = pcall(function() return CurMainPlayer:getPosition(0, 0, 0) end)
+        if ok and px and py and pz then
+            return px, py, pz
+        end
+        return nil, nil, nil
+    end
+
+    local fastGetBlockID = nil
+
+    local function DetectBlockGetter(playerBx, playerBy, playerBz)
+        if fastGetBlockID then return fastGetBlockID end
+
+        playerBx = playerBx or 0
+        playerBy = playerBy or 0
+        playerBz = playerBz or 0
+        local testY = math.max(0, playerBy - 1)
+
+        if CurWorld and CurWorld.getBlockID then
+            local ok, r1, r2 = pcall(function()
+                return CurWorld:getBlockID(playerBx, testY, playerBz)
+            end)
+            if ok then
+                if r2 ~= nil and type(r2) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        local _, id = CurWorld:getBlockID(bx, by, bz)
+                        return id or 0
+                    end
+                    return fastGetBlockID
+                elseif r1 ~= nil and type(r1) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        return CurWorld:getBlockID(bx, by, bz) or 0
+                    end
+                    return fastGetBlockID
+                end
+            end
+        end
+
+        if Block and Block.getBlockID then
+            local ok, r1, r2 = pcall(function()
+                return Block:getBlockID(playerBx, testY, playerBz)
+            end)
+            if ok then
+                if r2 ~= nil and type(r2) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        local _, id = Block:getBlockID(bx, by, bz)
+                        return id or 0
+                    end
+                    return fastGetBlockID
+                elseif r1 ~= nil and type(r1) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        return Block:getBlockID(bx, by, bz) or 0
+                    end
+                    return fastGetBlockID
+                end
+            end
+        end
+
+        if GameVM and GameVM.Block and GameVM.Block.getBlockID then
+            local ok, r1, r2 = pcall(function()
+                return GameVM.Block:getBlockID(playerBx, testY, playerBz)
+            end)
+            if ok then
+                if r2 ~= nil and type(r2) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        local _, id = GameVM.Block:getBlockID(bx, by, bz)
+                        return id or 0
+                    end
+                    return fastGetBlockID
+                elseif r1 ~= nil and type(r1) == "number" then
+                    fastGetBlockID = function(bx, by, bz)
+                        return GameVM.Block:getBlockID(bx, by, bz) or 0
+                    end
+                    return fastGetBlockID
+                end
+            end
+        end
+
+        fastGetBlockID = function(bx, by, bz)
+            if CurWorld and CurWorld.getBlockID then
+                local ok, r1, r2 = pcall(function() return CurWorld:getBlockID(bx, by, bz) end)
+                if ok then
+                    if r2 and type(r2) == "number" and r2 > 0 then return r2 end
+                    if r1 and type(r1) == "number" and r1 > 0 then return r1 end
+                end
+            end
+            return 0
+        end
+        return fastGetBlockID
+    end
+
+    BlockESP.nameCache = {}
+
+    local function GetBlockName(blockId)
+        if not blockId or blockId <= 0 then return "Không khí" end
+        if BlockESP.nameCache[blockId] then
+            return BlockESP.nameCache[blockId]
+        end
+
+        local name = nil
+
+        pcall(function()
+            if BlockDefCsv and BlockDefCsv.get then
+                local def = BlockDefCsv:get(blockId, false) or BlockDefCsv:get(blockId)
+                if def and def.Name and def.Name ~= "" then
+                    name = def.Name
+                end
+            end
+        end)
+
+        if not name then
+            pcall(function()
+                if Block and Block.GetBlockDefName then
+                    local ret, n = Block:GetBlockDefName(blockId)
+                    if (ret == 0 or ret == true or ret == ErrorCode.OK) and n and n ~= "" then
+                        name = n
+                    elseif type(ret) == "string" and ret ~= "" then
+                        name = ret
+                    end
+                end
+            end)
+        end
+
+        if not name then
+            pcall(function()
+                if GameVM and GameVM.Block and GameVM.Block.GetBlockDefName then
+                    local ret, n = GameVM.Block:GetBlockDefName(blockId)
+                    if (ret == 0 or ret == true or ret == ErrorCode.OK) and n and n ~= "" then
+                        name = n
+                    end
+                end
+            end)
+        end
+
+        if not name then
+            pcall(function()
+                if ItemDefCsv and ItemDefCsv.get then
+                    local def = ItemDefCsv:get(blockId, false) or ItemDefCsv:get(blockId)
+                    if def and def.Name and def.Name ~= "" then
+                        name = def.Name
+                    end
+                end
+            end)
+        end
+
+        if not name and DEFAULT_ORE_NAMES[blockId] then
+            name = DEFAULT_ORE_NAMES[blockId]
+        end
+
+        name = name or string.format("Block #%d", blockId)
+        BlockESP.nameCache[blockId] = name
+        return name
+    end
+
+    local SPIRAL_OFFSETS = nil
+    local TOTAL_COLS = 0
+    local function EnsureSpiralOffsets()
+        if SPIRAL_OFFSETS then return end
+        SPIRAL_OFFSETS = {}
+        local r = 64
+        for dx = -r, r - 1 do
+            for dz = -r, r - 1 do
+                table.insert(SPIRAL_OFFSETS, {
+                    dx = dx,
+                    dz = dz,
+                    dist2 = dx * dx + dz * dz
+                })
+            end
+        end
+        table.sort(SPIRAL_OFFSETS, function(a, b) return a.dist2 < b.dist2 end)
+        TOTAL_COLS = #SPIRAL_OFFSETS
+    end
+
+    BlockESP.scanColIndex = 1
+    BlockESP.scanCenterBx = 0
+    BlockESP.scanCenterBz = 0
+    BlockESP.scanState = "SCANNING"
+    BlockESP.idleStartTime = 0
+    BlockESP.foundOresMap = {}
+    BlockESP.totalOresFound = 0
+    BlockESP.cachedSortedOres = {}
+    BlockESP.lastSortTime = 0
+
+    function BlockESP:InitUI()
+        if self.container then
+            pcall(function() self.container:removeFromParent() end)
+            self.container = nil
+        end
+
+        local root = GRoot:getInstance()
+        if not root then return end
+
+        local screenW = root:getWidth()
+        local screenH = root:getHeight()
+
+        local c = GComponent:create()
+        c:setSize(screenW, screenH)
+        c:setPosition(0, 0)
+        c:setSortingOrder(99995)
+        c:setTouchable(false)
+
+        local targetBox2D = GGraph:create()
+        targetBox2D:setTouchable(false)
+        targetBox2D:setVisible(false)
+        c:addChild(targetBox2D)
+        self.targetBox2D = targetBox2D
+
+        self.targetEdges = {}
+        for i = 1, 12 do
+            local edge = GGraph:create()
+            edge:setTouchable(false)
+            pcall(function() edge:setPivot(0, 0.5, true) end)
+            edge:setVisible(false)
+            c:addChild(edge)
+            table.insert(self.targetEdges, edge)
+        end
+
+        local targetBg = GGraph:create()
+        targetBg:setTouchable(false)
+        targetBg:setVisible(false)
+        c:addChild(targetBg)
+        self.targetBg = targetBg
+
+        local targetLbl = GBasicTextField:create()
+        targetLbl:setSize(320, 48)
+        targetLbl:setFontSize(13)
+        targetLbl:setColor({r = 255, g = 255, b = 255})
+        targetLbl:setTouchable(false)
+        targetLbl:setVisible(false)
+        c:addChild(targetLbl)
+        self.targetLabel = targetLbl
+
+        local statusLbl = GBasicTextField:create()
+        statusLbl:setSize(650, 65)
+        statusLbl:setPosition(15, 15)
+        statusLbl:setFontSize(13)
+        statusLbl:setColor({r = 0, g = 235, b = 255})
+        statusLbl:setTouchable(false)
+        c:addChild(statusLbl)
+        self.statusLabel = statusLbl
+
+        root:addChild(c)
+        self.container = c
+        self.xrayPool = {}
+        self:UpdateStatusText()
+    end
+
+    function BlockESP:UpdateStatusText()
+        if not self.statusLabel then return end
+
+        local modeStr = ""
+        if self.xrayEnabled and self.targetEnabled then
+            modeStr = "[F2 Viền: BẬT | F3 X-Ray: BẬT]"
+        elseif self.targetEnabled and not self.xrayEnabled then
+            modeStr = "[F2 Viền: BẬT | F3 X-Ray: TẮT]"
+        elseif not self.targetEnabled and self.xrayEnabled then
+            modeStr = "[F2 Viền: TẮT | F3 X-Ray: BẬT]"
+        else
+            modeStr = "[ĐÃ TẮT TOÀN BỘ]"
+        end
+
+        if not self.xrayEnabled and not self.targetEnabled then
+            self.statusLabel:setText("")
+            return
+        end
+
+        if not self.xrayEnabled and self.targetEnabled then
+            local text = string.format(
+                "Viền ESP: %s\n" ..
+                "Ngắm khối để xem thông tin | Phím [F2]: Tắt viền | Phím [F3]: Bật X-Ray quặng",
+                modeStr
+            )
+            self.statusLabel:setText(text)
+            return
+        end
+
+        local totalCols = TOTAL_COLS > 0 and TOTAL_COLS or 1
+        local scannedCols = math.min(self.scanColIndex - 1, totalCols)
+        local pct = math.floor((scannedCols / totalCols) * 100)
+        if pct > 100 then pct = 100 end
+        local maxDisplay = self.config.maxDisplay
+        local drawingCount = (maxDisplay and maxDisplay > 0) and math.min(#self.cachedSortedOres, maxDisplay) or #self.cachedSortedOres
+        local drawDesc = (maxDisplay and maxDisplay > 0) and string.format("%d quặng gần nhất", drawingCount) or string.format("Tất cả %d quặng", drawingCount)
+
+        local minY = self.config.minY or 0
+        local maxY = self.config.maxY or 85
+        local scanInfo = ""
+        if self.scanState == "IDLE" and self.scanColIndex > totalCols then
+            scanInfo = "Xong 100% (Chờ di chuyển)"
+        else
+            scanInfo = string.format("%d%% (%d/%d cột)", pct, scannedCols, totalCols)
+        end
+
+        local text = string.format(
+            "Viền ESP: %s\n" ..
+            "Phạm vi: 128x128 (8x8 chunk), Y: %d-%d | Quét: %s\n" ..
+            "Tìm thấy: %d quặng | Đang vẽ: %s | [F2]: Viền [%s] | [F3]: X-Ray [%s]",
+            modeStr, minY, maxY, scanInfo,
+            self.totalOresFound or 0, drawDesc,
+            self.targetEnabled and "BẬT" or "TẮT",
+            self.xrayEnabled and "BẬT" or "TẮT"
+        )
+        self.statusLabel:setText(text)
+    end
+
+    function BlockESP:GetXRayTag(index)
+        if self.xrayPool[index] then
+            return self.xrayPool[index]
+        end
+
+        local box2D = GGraph:create()
+        box2D:setTouchable(false)
+        box2D:setVisible(false)
+        self.container:addChild(box2D)
+
+        local edges3D = {}
+        for i = 1, 12 do
+            local edge = GGraph:create()
+            edge:setTouchable(false)
+            pcall(function() edge:setPivot(0, 0.5, true) end)
+            edge:setVisible(false)
+            self.container:addChild(edge)
+            table.insert(edges3D, edge)
+        end
+
+        local label = GBasicTextField:create()
+        label:setSize(220, 20)
+        label:setFontSize(12)
+        label:setTouchable(false)
+        label:setVisible(false)
+        self.container:addChild(label)
+
+        local tag = {
+            box2D = box2D,
+            edges3D = edges3D,
+            label = label,
+            Hide = function(t)
+                t.box2D:setVisible(false)
+                for i = 1, #t.edges3D do
+                    t.edges3D[i]:setVisible(false)
+                end
+                t.label:setVisible(false)
+            end
+        }
+
+        self.xrayPool[index] = tag
+        return tag
+    end
+
+    local function ClipAndDrawLine(graph, p1, p2, eye, lookDir, thickness, color, scrW, scrH)
+        thickness = thickness or 2
+        color = color or {r = 1, g = 1, b = 1, a = 1}
+        local z1 = (p1.x - eye.x) * lookDir.x + (p1.y - eye.y) * lookDir.y + (p1.z - eye.z) * lookDir.z
+        local z2 = (p2.x - eye.x) * lookDir.x + (p2.y - eye.y) * lookDir.y + (p2.z - eye.z) * lookDir.z
+        local NEAR_PLANE = 25
+
+        if z1 <= NEAR_PLANE and z2 <= NEAR_PLANE then
+            graph:setVisible(false)
+            return
+        end
+
+        local ax, ay, az = p1.x, p1.y, p1.z
+        local bx, by, bz = p2.x, p2.y, p2.z
+
+        if z1 < NEAR_PLANE then
+            local t = (NEAR_PLANE - z1) / (z2 - z1)
+            ax = p1.x + t * (p2.x - p1.x); ay = p1.y + t * (p2.y - p1.y); az = p1.z + t * (p2.z - p1.z)
+        elseif z2 < NEAR_PLANE then
+            local t = (NEAR_PLANE - z2) / (z1 - z2)
+            bx = p2.x + t * (p1.x - p2.x); by = p2.y + t * (p1.y - p2.y); bz = p2.z + t * (p1.z - p2.z)
+        end
+
+        local sx1, sy1 = CurMainPlayer:getPointToScreen(0, 0, ax, ay, az)
+        local sx2, sy2 = CurMainPlayer:getPointToScreen(0, 0, bx, by, bz)
+        if not sx1 or not sy1 or not sx2 or not sy2 then
+            graph:setVisible(false)
+            return
+        end
+
+        scrW = scrW or 1920
+        scrH = scrH or 1080
+        local margin = 300
+        if (sx1 < -margin and sx2 < -margin) or (sx1 > scrW + margin and sx2 > scrW + margin) or
+           (sy1 < -margin and sy2 < -margin) or (sy1 > scrH + margin and sy2 > scrH + margin) then
+            graph:setVisible(false)
+            return
+        end
+
+        local dx = sx2 - sx1
+        local dy = sy2 - sy1
+        local lineLen = math.sqrt(dx * dx + dy * dy)
+        if lineLen < 1 or lineLen > 2500 then
+            graph:setVisible(false)
+            return
+        end
+
+        local angle = math.deg(math.atan2(dy, dx))
+        graph:setPosition(sx1, sy1)
+        graph:setSize(lineLen, math.max(thickness, 2))
+        graph:setRotation(angle)
+        graph:drawRect(lineLen, math.max(thickness, 2), 1, color, color)
+        graph:setVisible(true)
+    end
+
+    local CUBE_EDGES = {
+        {1, 2}, {2, 3}, {3, 4}, {4, 1},
+        {5, 6}, {6, 7}, {7, 8}, {8, 5},
+        {1, 5}, {2, 6}, {3, 7}, {4, 8}
+    }
+
+    local function DrawCube(edgesPool, bx, by, bz, eye, look, color, thickness, scrW, scrH)
+        local x0, x1 = bx * 100, (bx + 1) * 100
+        local y0, y1 = by * 100, (by + 1) * 100
+        local z0, z1 = bz * 100, (bz + 1) * 100
+
+        local V = {
+            {x = x0, y = y0, z = z0}, {x = x1, y = y0, z = z0},
+            {x = x1, y = y0, z = z1}, {x = x0, y = y0, z = z1},
+            {x = x0, y = y1, z = z0}, {x = x1, y = y1, z = z0},
+            {x = x1, y = y1, z = z1}, {x = x0, y = y1, z = z1},
+        }
+
+        for i = 1, 12 do
+            local def = CUBE_EDGES[i]
+            ClipAndDrawLine(edgesPool[i], V[def[1]], V[def[2]], eye, look, thickness, color, scrW, scrH)
+        end
+    end
+
+    local function ScanOneColumn(bx, bz, cfg, minY, maxY, oresMap)
+        local getBlock = fastGetBlockID
+        if not getBlock then return 0 end
+
+        local newFound = 0
+        for by = minY, maxY do
+            local id = getBlock(bx, by, bz)
+            if id and cfg[id] then
+                local key = (bx + 32768) * 100000000 + (by * 100000) + (bz + 32768)
+                if not oresMap[key] then
+                    newFound = newFound + 1
+                end
+                oresMap[key] = {
+                    bx = bx, by = by, bz = bz, id = id, key = key
+                }
+            end
+        end
+        return newFound
+    end
+
+    function BlockESP:ImmediateFastScan(centerBx, centerBz)
+        if not self.xrayEnabled then return end
+        EnsureSpiralOffsets()
+        local cfg = self.XRAY_CONFIG
+        local minY = self.config.minY or 0
+        local maxY = self.config.maxY or 85
+
+        local count = math.min(8, TOTAL_COLS)
+        for i = 1, count do
+            local offset = SPIRAL_OFFSETS[i]
+            local bx = centerBx + offset.dx
+            local bz = centerBz + offset.dz
+            local added = ScanOneColumn(bx, bz, cfg, minY, maxY, self.foundOresMap)
+            self.totalOresFound = self.totalOresFound + added
+        end
+    end
+
+    function BlockESP:CoroutineScanner()
+        EnsureSpiralOffsets()
+        while self.enabled do
+            local maxTimePerFrame = (self.config.scanBudgetMs or 5) / 1000
+            if self.xrayEnabled then
+                local px, py, pz = GetPlayerPos()
+                if px and py and pz then
+                    local pBx = math.floor(px / 100)
+                    local pBz = math.floor(pz / 100)
+                    local shiftX = math.abs(pBx - self.scanCenterBx)
+                    local shiftZ = math.abs(pBz - self.scanCenterBz)
+
+                    local rescanDist = self.config.rescanDistance or 48
+                    if shiftX >= rescanDist or shiftZ >= rescanDist then
+                        self.scanCenterBx = pBx
+                        self.scanCenterBz = pBz
+                        self:ImmediateFastScan(pBx, pBz)
+                        self.scanColIndex = 1
+                        self.scanState = "SCANNING"
+                        self:UpdateStatusText()
+                    end
+                end
+
+                if self.scanState == "SCANNING" then
+                    local startTime = os.clock()
+                    local cfg = self.XRAY_CONFIG
+                    local minY = self.config.minY or 0
+                    local maxY = self.config.maxY or 85
+                    local centerBx = self.scanCenterBx
+                    local centerBz = self.scanCenterBz
+
+                    while self.scanColIndex <= TOTAL_COLS do
+                        local c = self.scanColIndex
+                        local offset = SPIRAL_OFFSETS[c]
+                        local bx = centerBx + offset.dx
+                        local bz = centerBz + offset.dz
+
+                        local added = ScanOneColumn(bx, bz, cfg, minY, maxY, self.foundOresMap)
+                        self.totalOresFound = self.totalOresFound + added
+                        self.scanColIndex = self.scanColIndex + 1
+
+                        if (self.scanColIndex % 2 == 0) and (os.clock() - startTime >= maxTimePerFrame) then
+                            break
+                        end
+                    end
+
+                    if self.scanColIndex > TOTAL_COLS then
+                        self.scanState = "IDLE"
+                        self.idleStartTime = os.clock()
+                        self:UpdateStatusText()
+                    end
+                end
+            end
+            coroutine.yield()
+        end
+    end
+
+    function BlockESP:CoroutineRenderer()
+        local maxTimePerFrame = 0.004
+        local root = GRoot:getInstance()
+        local scrW = root and root:getWidth() or 1920
+        local scrH = root and root:getHeight() or 1080
+
+        while self.enabled do
+            if not self.xrayEnabled then
+                for j = 1, #self.xrayPool do
+                    self.xrayPool[j]:Hide()
+                end
+                coroutine.yield()
+            else
+                local cached = self.cachedSortedOres
+                if cached and #cached > 0 then
+                    local startTime = os.clock()
+                    local thickness = self.config.lineThickness or 2
+                    local maxDisplay = self.config.maxDisplay
+                    local displayCount = (maxDisplay and maxDisplay > 0) and math.min(#cached, maxDisplay) or #cached
+
+                    for i = 1, displayCount do
+                        if not self.xrayEnabled then
+                            for j = 1, #self.xrayPool do self.xrayPool[j]:Hide() end
+                            break
+                        end
+                        local ore = cached[i]
+                        if not ore then break end
+
+                        local eye = self.camEye
+                        local lookDir = self.camLookDir
+                        if not eye or not lookDir then break end
+
+                        local tag = self:GetXRayTag(i)
+                        local cfg = self.XRAY_CONFIG[ore.id] or {color = {r = 1, g = 1, b = 1, a = 1}}
+                        local midX, midY, midZ = ore.bx * 100 + 50, ore.by * 100 + 50, ore.bz * 100 + 50
+
+                        local dx = midX - eye.x
+                        local dy = midY - eye.y
+                        local dz = midZ - eye.z
+                        local dist3D = math.sqrt(dx * dx + dy * dy + dz * dz)
+                        if dist3D < 10 then dist3D = 10 end
+                        local cosAngle = (dx * lookDir.x + dy * lookDir.y + dz * lookDir.z) / dist3D
+
+                        if cosAngle > 0.42 then
+                            local curId = fastGetBlockID and fastGetBlockID(ore.bx, ore.by, ore.bz)
+                            if curId ~= ore.id then
+                                local key = ore.key or ((ore.bx + 32768) * 100000000 + (ore.by * 100000) + (ore.bz + 32768))
+                                self.foundOresMap[key] = nil
+                                if self.totalOresFound > 0 then self.totalOresFound = self.totalOresFound - 1 end
+                                tag:Hide()
+                            else
+                                local screenBx, screenBy = CurMainPlayer:getPointToScreen(0, 0, midX, ore.by * 100, midZ)
+                                local screenTx, screenTy = CurMainPlayer:getPointToScreen(0, 0, midX, (ore.by + 1) * 100, midZ)
+
+                                local margin = 120
+                                if screenBx and screenBy and screenTx and screenTy and
+                                   screenBx >= -margin and screenBx <= scrW + margin and
+                                   screenBy >= -margin and screenBy <= scrH + margin then
+
+                                    local boxH = math.abs(screenBy - screenTy)
+                                    if boxH < 8 then boxH = 8 end
+                                    if boxH > 1500 then boxH = 1500 end
+                                    local boxX, boxY = screenBx - boxH / 2, math.min(screenBy, screenTy)
+
+                                    tag.box2D:setVisible(false)
+
+                                    local oreName = GetBlockName(ore.id)
+                                    local color255 = { r = math.floor(cfg.color.r * 255), g = math.floor(cfg.color.g * 255), b = math.floor(cfg.color.b * 255) }
+                                    tag.label:setText(string.format("[%s] %dm", oreName, ore.dist))
+                                    tag.label:setColor(color255)
+                                    tag.label:setPosition(boxX - 25, boxY - 18)
+                                    tag.label:setVisible(true)
+
+                                    if #tag.edges3D == 12 then
+                                        DrawCube(tag.edges3D, ore.bx, ore.by, ore.bz, eye, lookDir, cfg.color, thickness, scrW, scrH)
+                                    end
+                                else
+                                    tag:Hide()
+                                end
+                            end
+                        else
+                            tag:Hide()
+                        end
+
+                        if os.clock() - startTime >= maxTimePerFrame then
+                            coroutine.yield()
+                            startTime = os.clock()
+                        end
+                    end
+
+                    for j = displayCount + 1, #self.xrayPool do
+                        self.xrayPool[j]:Hide()
+                    end
+                else
+                    for j = 1, #self.xrayPool do
+                        self.xrayPool[j]:Hide()
+                    end
+                end
+                coroutine.yield()
+            end
+        end
+    end
+
+    function BlockESP:SortNearbyOres(playerBx, playerBy, playerBz)
+        local now = os.clock()
+        if now - self.lastSortTime < 0.25 then return end
+        self.lastSortTime = now
+
+        local sorted = {}
+        local rLimitHoriz = (self.config.halfSize or 64) * (self.config.halfSize or 64)
+
+        for key, ore in pairs(self.foundOresMap) do
+            local dx = ore.bx - playerBx
+            local dz = ore.bz - playerBz
+            local hDist2 = dx * dx + dz * dz
+
+            if hDist2 <= rLimitHoriz then
+                local dy = ore.by - playerBy
+                ore.dist = math.floor(math.sqrt(hDist2 + dy * dy))
+                local maxDist = self.config.maxRenderDist or 0
+                if maxDist <= 0 or ore.dist <= maxDist then
+                    table.insert(sorted, ore)
+                end
+            else
+                if hDist2 > rLimitHoriz * 2.25 then
+                    self.foundOresMap[key] = nil
+                    if self.totalOresFound > 0 then self.totalOresFound = self.totalOresFound - 1 end
+                end
+            end
+        end
+
+        table.sort(sorted, function(a, b) return a.dist < b.dist end)
+        self.cachedSortedOres = sorted
+        self:UpdateStatusText()
+    end
+
+    function BlockESP:RaycastTargetBlock(eye, look)
+        if not self.targetEnabled or not CurMainPlayer then return nil end
+
+        local maxDist = self.config.targetReachDist or 3500
+        local lastBx, lastBy, lastBz = nil, nil, nil
+        local getBlock = fastGetBlockID
+
+        if not getBlock then return nil end
+
+        local px, py, pz = GetPlayerPos()
+        local pBx = px and math.floor(px / 100)
+        local pBy = py and math.floor(py / 100)
+        local pBz = pz and math.floor(pz / 100)
+
+        for d = 30, maxDist, 10 do
+            local curX = eye.x + look.x * d
+            local curY = eye.y + look.y * d
+            local curZ = eye.z + look.z * d
+
+            local bx = math.floor(curX / 100)
+            local by = math.floor(curY / 100)
+            local bz = math.floor(curZ / 100)
+
+            if bx ~= lastBx or by ~= lastBy or bz ~= lastBz then
+                lastBx, lastBy, lastBz = bx, by, bz
+
+                local isSelf = false
+                if d < 120 and pBx and pBy and pBz then
+                    if bx == pBx and bz == pBz and (by == pBy or by == pBy + 1 or by == pBy + 2) then
+                        isSelf = true
+                    end
+                end
+
+                if not isSelf then
+                    local blockId = getBlock(bx, by, bz)
+                    if blockId and blockId > 0 then
+                        return {
+                            bx = bx, by = by, bz = bz,
+                            blockId = blockId,
+                            dist = d / 100
+                        }
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    function BlockESP:Update()
+        if not IsInMap() or not self.enabled or not CurMainPlayer then
+            self:HideAll()
+            return
+        end
+
+        if not self.xrayEnabled and not self.targetEnabled then
+            self:HideAll()
+            return
+        end
+
+        local px, py, pz = GetPlayerPos()
+        if not px or not py or not pz then
+            self:HideAll()
+            return
+        end
+
+        local pBx = math.floor(px / 100)
+        local pBy = math.floor(py / 100)
+        local pBz = math.floor(pz / 100)
+
+        if not fastGetBlockID then
+            DetectBlockGetter(pBx, pBy, pBz)
+        end
+
+        local eyeX, eyeY, eyeZ
+        pcall(function()
+            if CurMainPlayer.getEyePosition then
+                local ep = CurMainPlayer:getEyePosition()
+                if ep and ep.x then eyeX, eyeY, eyeZ = ep.x, ep.y, ep.z end
+            end
+        end)
+        if not eyeX then eyeX, eyeY, eyeZ = px, py + 160, pz end
+
+        local look = nil
+        pcall(function()
+            if CurMainPlayer.getCameraLookDir then look = CurMainPlayer:getCameraLookDir() end
+        end)
+        if not (look and look.x) and CurMainPlayer.getLookDir then
+            pcall(function() look = CurMainPlayer:getLookDir() end)
+        end
+
+        if not look or not look.x then
+            self:HideAll()
+            return
+        end
+
+        local lookLen = math.sqrt(look.x * look.x + look.y * look.y + look.z * look.z)
+        if lookLen <= 0.0001 then return end
+        local eye = {x = eyeX, y = eyeY, z = eyeZ}
+        local lookDir = {x = look.x / lookLen, y = look.y / lookLen, z = look.z / lookLen}
+
+        if self.xrayEnabled then
+            if not self.scanCoroutine or coroutine.status(self.scanCoroutine) == "dead" then
+                self.scanCoroutine = coroutine.create(function() self:CoroutineScanner() end)
+            end
+            local success, msg = coroutine.resume(self.scanCoroutine)
+            if not success and not self.hasLoggedScanError then
+                self.hasLoggedScanError = true
+                print("[BlockESP ERROR] Lỗi Coroutine Scanner: " .. tostring(msg))
+            end
+
+            self:SortNearbyOres(pBx, pBy, pBz)
+
+            self.camEye = eye
+            self.camLookDir = lookDir
+
+            if not self.renderCoroutine or coroutine.status(self.renderCoroutine) == "dead" then
+                self.renderCoroutine = coroutine.create(function() self:CoroutineRenderer() end)
+            end
+            local rSuccess, rMsg = coroutine.resume(self.renderCoroutine)
+            if not rSuccess and not self.hasLoggedRenderError then
+                self.hasLoggedRenderError = true
+                print("[BlockESP ERROR] Lỗi Coroutine Render: " .. tostring(rMsg))
+            end
+        else
+            for i = 1, #self.xrayPool do self.xrayPool[i]:Hide() end
+        end
+
+        if self.targetEnabled then
+            local target = self:RaycastTargetBlock(eye, lookDir)
+            if target then
+                local root = GRoot:getInstance()
+                local scrW = root and root:getWidth() or 1920
+                local scrH = root and root:getHeight() or 1080
+
+                local targetColor = self.config.targetColor or {r = 0, g = 0.95, b = 1, a = 1}
+                if self.XRAY_CONFIG and self.XRAY_CONFIG[target.blockId] and self.XRAY_CONFIG[target.blockId].color then
+                    targetColor = self.XRAY_CONFIG[target.blockId].color
+                end
+                local targetThickness = self.config.targetThickness or 3
+
+                DrawCube(self.targetEdges, target.bx, target.by, target.bz, eye, lookDir, targetColor, targetThickness, scrW, scrH)
+
+                if self.targetBox2D then
+                    self.targetBox2D:setVisible(false)
+                end
+
+                if self.targetLabel then
+                    local topX = target.bx * 100 + 50
+                    local topY = (target.by + 1) * 100 + 10
+                    local topZ = target.bz * 100 + 50
+
+                    local sx, sy = CurMainPlayer:getPointToScreen(0, 0, topX, topY, topZ)
+                    local bName = GetBlockName(target.blockId)
+                    local cardW, cardH = 320, 48
+                    local cardX, cardY
+
+                    if sx and sy and sx > -100 and sx < scrW + 100 and sy > -100 and sy < scrH + 100 then
+                        cardX = sx - cardW / 2
+                        cardY = sy - cardH - 12
+                    else
+                        cardX = (scrW - cardW) / 2
+                        cardY = scrH / 2 - 90
+                    end
+
+                    cardX = math.max(15, math.min(cardX, scrW - cardW - 15))
+                    cardY = math.max(15, math.min(cardY, scrH - cardH - 15))
+
+                    if self.targetBg then
+                        self.targetBg:setPosition(cardX, cardY)
+                        self.targetBg:setSize(cardW, cardH)
+                        self.targetBg:drawRect(cardW, cardH, 2, targetColor, {r = 0.05, g = 0.08, b = 0.12, a = 0.90})
+                        self.targetBg:setVisible(true)
+                    end
+
+                    self.targetLabel:setText(string.format(
+                        " [%d] %s\n Tọa độ: [%d, %d, %d] | Cách: %.1fm",
+                        target.blockId, bName, target.bx, target.by, target.bz, target.dist
+                    ))
+                    self.targetLabel:setPosition(cardX + 8, cardY + 5)
+                    self.targetLabel:setSize(cardW - 16, cardH - 10)
+                    self.targetLabel:setVisible(true)
+                end
+            else
+                if self.targetBox2D then self.targetBox2D:setVisible(false) end
+                for k = 1, 12 do if self.targetEdges[k] then self.targetEdges[k]:setVisible(false) end end
+                if self.targetBg then self.targetBg:setVisible(false) end
+                if self.targetLabel then self.targetLabel:setVisible(false) end
+            end
+        else
+            if self.targetBox2D then self.targetBox2D:setVisible(false) end
+            for k = 1, 12 do if self.targetEdges[k] then self.targetEdges[k]:setVisible(false) end end
+            if self.targetBg then self.targetBg:setVisible(false) end
+            if self.targetLabel then self.targetLabel:setVisible(false) end
+        end
+    end
+
+    function BlockESP:HideAll()
+        for i = 1, #self.xrayPool do self.xrayPool[i]:Hide() end
+        if self.targetBox2D then self.targetBox2D:setVisible(false) end
+        for k = 1, 12 do if self.targetEdges[k] then self.targetEdges[k]:setVisible(false) end end
+        if self.targetBg then self.targetBg:setVisible(false) end
+        if self.targetLabel then self.targetLabel:setVisible(false) end
+    end
+
+    function BlockESP:ToggleXRay()
+        self.xrayEnabled = not self.xrayEnabled
+        if not self.xrayEnabled then
+            for i = 1, #self.xrayPool do self.xrayPool[i]:Hide() end
+            self.renderCoroutine = nil
+            ShowGameTipsWithoutFilter("#cff5555[X-Ray Quặng] ĐÃ TẮT")
+            if not self.targetEnabled then
+                self:Stop()
+                return
+            end
+        else
+            if not self.enabled then
+                self:Start()
+            else
+                EnsureSpiralOffsets()
+                local px, py, pz = GetPlayerPos()
+                if px and py and pz then
+                    local pBx = math.floor(px / 100)
+                    local pBy = math.floor(py / 100)
+                    local pBz = math.floor(pz / 100)
+                    DetectBlockGetter(pBx, pBy, pBz)
+                    self.scanCenterBx = pBx
+                    self.scanCenterBz = pBz
+                    self:ImmediateFastScan(pBx, pBz)
+                    self:SortNearbyOres(pBx, pBy, pBz)
+                end
+                self.scanColIndex = 1
+                self.scanState = "SCANNING"
+                self.renderCoroutine = nil
+            end
+            ShowGameTipsWithoutFilter("#c00ff00[X-Ray Quặng] ĐÃ BẬT")
+        end
+        self:UpdateStatusText()
+    end
+
+    function BlockESP:ToggleTarget()
+        self.targetEnabled = not self.targetEnabled
+        if not self.targetEnabled then
+            if self.targetBox2D then self.targetBox2D:setVisible(false) end
+            for k = 1, 12 do if self.targetEdges[k] then self.targetEdges[k]:setVisible(false) end end
+            if self.targetBg then self.targetBg:setVisible(false) end
+            if self.targetLabel then self.targetLabel:setVisible(false) end
+            ShowGameTipsWithoutFilter("#cff5555[Viền Tâm Ngắm] ĐÃ TẮT")
+            if not self.xrayEnabled then
+                self:Stop()
+                return
+            end
+        else
+            if not self.enabled then
+                self:Start()
+            end
+            ShowGameTipsWithoutFilter("#c00ff00[Viền Tâm Ngắm] ĐÃ BẬT")
+        end
+        self:UpdateStatusText()
+    end
+
+    local isF2Down = false
+    local isF3Down = false
+    local lastF2Toggle = 0
+    local lastF3Toggle = 0
+
+    local function CheckHotkeys()
+        if not IsInMap() or not BlockESP.enabled then return end
+        local pressF2 = IsKeyPressed(BlockESP.config.hotkeyTarget or 113)
+        if pressF2 then
+            if not isF2Down then
+                isF2Down = true
+                local now = os.clock()
+                if now - lastF2Toggle >= 0.2 then
+                    lastF2Toggle = now
+                    BlockESP:ToggleTarget()
+                end
+            end
+        else
+            isF2Down = false
+        end
+
+        local pressF3 = IsKeyPressed(BlockESP.config.hotkeyXRay or 114)
+        if pressF3 then
+            if not isF3Down then
+                isF3Down = true
+                local now = os.clock()
+                if now - lastF3Toggle >= 0.2 then
+                    lastF3Toggle = now
+                    BlockESP:ToggleXRay()
+                end
+            end
+        else
+            isF3Down = false
+        end
+    end
+
+    function BlockESP:Start()
+        if self.enabled then return end
+        EnsureSpiralOffsets()
+        self.enabled = true
+        self.hasLoggedError = false
+        self.hasLoggedScanError = false
+        self.hasLoggedRenderError = false
+        self:InitUI()
+
+        local px, py, pz = GetPlayerPos()
+        if px and py and pz then
+            local pBx = math.floor(px / 100)
+            local pBy = math.floor(py / 100)
+            local pBz = math.floor(pz / 100)
+            DetectBlockGetter(pBx, pBy, pBz)
+            self.scanCenterBx = pBx
+            self.scanCenterBz = pBz
+            if self.xrayEnabled then
+                self:ImmediateFastScan(pBx, pBz)
+                self:SortNearbyOres(pBx, pBy, pBz)
+            end
+        end
+        self.scanColIndex = 1
+        self.scanState = self.xrayEnabled and "SCANNING" or "IDLE"
+        self:UpdateStatusText()
+
+        self.timerKey = GetInst("MiniUIScheduler"):regGloabel(function()
+            local ok, err = pcall(function() BlockESP:Update() end)
+            if not ok and not BlockESP.hasLoggedError then
+                BlockESP.hasLoggedError = true
+                print("[BlockESP ERROR] Lỗi vòng lặp Update: " .. tostring(err))
+            end
+        end, 0.02)
+
+        _G.BlockESP_KeyTimer = GetInst("MiniUIScheduler"):regGloabel(CheckHotkeys, 0.04)
+        self.keyTimerKey = _G.BlockESP_KeyTimer
+    end
+
+    function BlockESP:Stop()
+        if not self.enabled then return end
+        self.enabled = false
+
+        if self.timerKey then
+            pcall(function() GetInst("MiniUIScheduler"):unreg(self.timerKey) end)
+            self.timerKey = nil
+        end
+
+        if self.keyTimerKey or _G.BlockESP_KeyTimer then
+            pcall(function() GetInst("MiniUIScheduler"):unreg(self.keyTimerKey or _G.BlockESP_KeyTimer) end)
+            self.keyTimerKey = nil
+            _G.BlockESP_KeyTimer = nil
+        end
+
+        self.scanCoroutine = nil
+        self.renderCoroutine = nil
+
+        if self.container then
+            pcall(function() self.container:removeFromParent() end)
+            self.container = nil
+        end
+
+        self.xrayPool = {}
+        self.targetEdges = {}
+        self.targetBox2D = nil
+        self.targetBg = nil
+        self.targetLabel = nil
+        self.statusLabel = nil
+        self.foundOresMap = {}
+        self.totalOresFound = 0
+        self.cachedSortedOres = {}
+    end
+
+    function xray_ore()
+        if not IsInMap() then
+            ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+            return
+        end
+        BlockESP:ToggleXRay()
+    end
+
+    function xray_target()
+        if not IsInMap() then
+            ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+            return
+        end
+        BlockESP:ToggleTarget()
+    end
+end
+
 _G.vcminhUI_SessionId = (_G.vcminhUI_SessionId or 0) + 1
 local currentSessionId = _G.vcminhUI_SessionId
 local function CleanupAllvcminhUI()
@@ -6717,12 +8534,25 @@ function UI:Init()
             { name = "Chặn giao diện tử vong", func = pbsw },
         }
     })
+    self:CreateCard({
+        title = "new-ui",
+        bubbleTag = "NEW",
+        x = 400,
+        y = 456,
+        w = cardW,
+        accentColor = { r = 0.95, g = 0.35, b = 0.55, a = 1.0 },
+        items = {
+            { name = "Shop Dev", func = shopdev },
+            { name = "X-Ray Quặng", func = xray_ore },
+            { name = "Viền Tâm Ngắm", func = xray_target },
+        }
+    })
     end)
     self.isInitializing = false
     if not ok then
         print("[vcminh UI Error] Khởi tạo UI thất bại: " .. tostring(err))
     else
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh Client] Đã nạp 104 chức năng! Bấm Right Ctrl để ẩn/hiện menu")
+        ShowGameTipsWithoutFilter("#c00ff00[vcminh Client] Đã nạp 107 chức năng! Bấm Right Ctrl để ẩn/hiện menu")
     end
 end
 local function CheckRightCtrlDown()
