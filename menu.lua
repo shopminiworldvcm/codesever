@@ -339,7 +339,7 @@ function hdqp()
             end
             svr.RoleSkinInfo = t
             AccountManager.useRoleSkinModel = function(self, skinid) return true end
-            ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã mở khóa toàn bộ skin thành công!")
+            ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã mở khóa toàn bộ skin thành công!")
         else
             ShowGameTipsWithoutFilter("#cff0000Không lấy được dữ liệu tài khoản")
         end
@@ -1254,9 +1254,9 @@ function zxyj()
     if btn then
         btn:Show()
         btn:SetPoint("right", "AccRideCallBtn", "left", -75, 0)
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã mở nút đổi thú cưỡi")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã mở nút đổi thú cưỡi")
     else
-        ShowGameTipsWithoutFilter("#cff5555[vcminh] Không tìm thấy nút thú cưỡi")
+        ShowGameTipsWithoutFilter("#cff5555[DEAD] Không tìm thấy nút thú cưỡi")
     end
 end
 
@@ -2696,7 +2696,7 @@ function qcbf()
         [3] = { uin }
     }
     ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, tdata)
-    ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã xóa toàn bộ buff!")
+    ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã xóa toàn bộ buff!")
 end
 
 
@@ -3867,7 +3867,7 @@ function qseb()
             ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, tdata)
             ShowGameTipsWithoutFilter("#c00ff00[Biến hóa] " .. selectedId)
         end
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã mở nút 72 phép biến hóa!")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã mở nút 72 phép biến hóa!")
     end
 end
 
@@ -3889,7 +3889,7 @@ function sjyd()
                 end
             end)
         end
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã mở nút dịch chuyển tức thời!")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã mở nút dịch chuyển tức thời!")
     end
 end
 
@@ -4952,7 +4952,7 @@ function SwithLangFrame_OnShow()
 	if ClientCurGame and ClientCurGame:isInGame() then
 		ClientCurGame:setOperateUI(true)
 	end
-	if not _G._vcminhGetSHooked then
+	if not _G._DEADGetSHooked then
 		local oldGetS = GetS
 		GetS = function(id)
 			if customLangStrings[id] then
@@ -4960,7 +4960,7 @@ function SwithLangFrame_OnShow()
 			end
 			return oldGetS(id)
 		end
-		_G._vcminhGetSHooked = true
+		_G._DEADGetSHooked = true
 	end
 	getglobal("SwitchLangFrameTitleFrameName"):SetText(GetS(3499))
 
@@ -7900,8 +7900,8 @@ do
     end
 end
 
-_G.vcminhUI_SessionId = (_G.vcminhUI_SessionId or 0) + 1
-local currentSessionId = _G.vcminhUI_SessionId
+_G.DEADUI_SessionId = (_G.DEADUI_SessionId or 0) + 1
+local currentSessionId = _G.DEADUI_SessionId
 
 local function GetActiveUIRoot()
     local sceneMgr = GetInst and GetInst("MiniUISceneMgr")
@@ -7939,17 +7939,17 @@ local function CleanupCardsInRoot(root)
             for i = count - 1, 0, -1 do
                 local child = root:getChildAt(i)
                 if child and not tolua.isnull(child) then
-                    local isvcminh = false
-                    if child.isvcminhCard or child.isvcminhFloatBtn or child.name == "vcminhCard" or child.name == "vcminhFloatM" or child.headerH == 26 or child.isCollapsed ~= nil then
-                        isvcminh = true
+                    local isDEAD = false
+                    if child.isDEADCard or child.isDEADFloatBtn or child.name == "DEADCard" or child.name == "DEADFloatM" or child.headerH == 26 or child.isCollapsed ~= nil then
+                        isDEAD = true
                     end
-                    if not isvcminh and child.getName then
+                    if not isDEAD and child.getName then
                         local ok, name = pcall(function() return child:getName() end)
-                        if ok and type(name) == "string" and (name == "vcminhCard" or name == "vcminhFloatM" or string.find(name, "vcminhCard")) then
-                            isvcminh = true
+                        if ok and type(name) == "string" and (name == "DEADCard" or name == "DEADFloatM" or string.find(name, "DEADCard")) then
+                            isDEAD = true
                         end
                     end
-                    if isvcminh then
+                    if isDEAD then
                         pcall(function() child:removeFromParent() end)
                     end
                 end
@@ -7958,22 +7958,22 @@ local function CleanupCardsInRoot(root)
     end)
 end
 
-local function CleanupAllvcminhUI()
-    if _G.vcminhUI and _G.vcminhUI.schedulerKey then
-        pcall(function() GetInst("MiniUIScheduler"):unreg(_G.vcminhUI.schedulerKey) end)
-        _G.vcminhUI.schedulerKey = nil
+local function CleanupAllDEADUI()
+    if _G.DEADUI and _G.DEADUI.schedulerKey then
+        pcall(function() GetInst("MiniUIScheduler"):unreg(_G.DEADUI.schedulerKey) end)
+        _G.DEADUI.schedulerKey = nil
     end
-    if _G.vcminhUI and _G.vcminhUI.floatBtn then
-        if not tolua.isnull(_G.vcminhUI.floatBtn) then
+    if _G.DEADUI and _G.DEADUI.floatBtn then
+        if not tolua.isnull(_G.DEADUI.floatBtn) then
             pcall(function()
-                _G.vcminhUI.floatBtn:removeFromParent()
-                _G.vcminhUI.floatBtn:release()
+                _G.DEADUI.floatBtn:removeFromParent()
+                _G.DEADUI.floatBtn:release()
             end)
         end
-        _G.vcminhUI.floatBtn = nil
+        _G.DEADUI.floatBtn = nil
     end
-    if _G.vcminhUI and _G.vcminhUI.cards then
-        for _, card in ipairs(_G.vcminhUI.cards) do
+    if _G.DEADUI and _G.DEADUI.cards then
+        for _, card in ipairs(_G.DEADUI.cards) do
             if card and not tolua.isnull(card) then
                 pcall(function()
                     card:removeFromParent()
@@ -7981,10 +7981,10 @@ local function CleanupAllvcminhUI()
                 end)
             end
         end
-        _G.vcminhUI.cards = {}
+        _G.DEADUI.cards = {}
     end
-    if _G.vcminh2UI and _G.vcminh2UI.cards and _G.vcminh2UI.cards ~= (_G.vcminhUI and _G.vcminhUI.cards) then
-        for _, card in ipairs(_G.vcminh2UI.cards) do
+    if _G.DEAD2UI and _G.DEAD2UI.cards and _G.DEAD2UI.cards ~= (_G.DEADUI and _G.DEADUI.cards) then
+        for _, card in ipairs(_G.DEAD2UI.cards) do
             if card and not tolua.isnull(card) then
                 pcall(function()
                     card:removeFromParent()
@@ -7992,7 +7992,7 @@ local function CleanupAllvcminhUI()
                 end)
             end
         end
-        _G.vcminh2UI.cards = {}
+        _G.DEAD2UI.cards = {}
     end
     if GRoot and GRoot.getInstance then
         CleanupCardsInRoot(GRoot:getInstance())
@@ -8002,10 +8002,10 @@ local function CleanupAllvcminhUI()
         CleanupCardsInRoot(sceneMgr:getCurrentSceneRootNode())
     end
 end
-CleanupAllvcminhUI()
-_G.vcminhUI = _G.vcminhUI or _G.vcminh2UI or {}
-_G.vcminh2UI = _G.vcminhUI
-local UI = _G.vcminhUI
+CleanupAllDEADUI()
+_G.DEADUI = _G.DEADUI or _G.DEAD2UI or {}
+_G.DEAD2UI = _G.DEADUI
+local UI = _G.DEADUI
 UI.cards = {}
 UI.floatBtn = nil
 UI.visible = false
@@ -8015,7 +8015,7 @@ UI.lastKnownUin = nil
 rwjs = rwjs_speed or rwjs
 if not jzjr then
     jzjr = function()
-        ShowGameTipsWithoutFilter("#cffaa00[vcminh] Đã áp dụng Cấm vào phòng")
+        ShowGameTipsWithoutFilter("#cffaa00[DEAD] Đã áp dụng Cấm vào phòng")
     end
 end
 function UI:CreateItemButton(parent, name, x, y, w, h, onClick)
@@ -8061,13 +8061,13 @@ function UI:CreateItemButton(parent, name, x, y, w, h, onClick)
             threadpool:work(function()
                 local ok, err = pcall(onClick)
                 if ok then
-                    ShowGameTipsWithoutFilter("#c00ff00[vcminh] " .. name .. " - Đã kích hoạt")
+                    ShowGameTipsWithoutFilter("#c00ff00[DEAD] " .. name .. " - Đã kích hoạt")
                 else
                     ShowGameTipsWithoutFilter("#cff4444[Lỗi] " .. tostring(err))
                 end
             end)
         else
-            ShowGameTipsWithoutFilter("#cff5555[vcminh] " .. name .. " - Không tìm thấy hàm")
+            ShowGameTipsWithoutFilter("#cff5555[DEAD] " .. name .. " - Không tìm thấy hàm")
         end
     end)
     parent:addChild(btn)
@@ -8084,9 +8084,9 @@ function UI:CreateCard(cfg)
     local totalH = headerH + bodyH
     local card = GComponent:create()
     card:retain()
-    pcall(function() card:setName("vcminhCard") end)
-    card.isvcminhCard = true
-    card.name = "vcminhCard"
+    pcall(function() card:setName("DEADCard") end)
+    card.isDEADCard = true
+    card.name = "DEADCard"
     card:setSize(w, totalH)
     card:setPosition(cfg.x, cfg.y)
     ApplyTopPriority(card, 999998)
@@ -8226,7 +8226,7 @@ function UI:CreateCard(cfg)
     table.insert(UI.cards, card)
     return card
 end
-function UI:CreatevcminhCard(x, y, w)
+function UI:CreateDEADCard(x, y, w)
     local root = GetActiveUIRoot()
     w = w or 180
     local headerH = 26
@@ -8234,9 +8234,9 @@ function UI:CreatevcminhCard(x, y, w)
     local accentColor = { r = 0.50, g = 0.60, b = 0.85, a = 1.0 }
     local card = GComponent:create()
     card:retain()
-    pcall(function() card:setName("vcminhCard") end)
-    card.isvcminhCard = true
-    card.name = "vcminhCard"
+    pcall(function() card:setName("DEADCard") end)
+    card.isDEADCard = true
+    card.name = "DEADCard"
     card:setSize(w, totalH)
     card:setPosition(x, y)
     ApplyTopPriority(card, 999998)
@@ -8273,14 +8273,14 @@ function UI:CreatevcminhCard(x, y, w)
     logo:setPosition(8, 4)
     header:addChild(logo)
     local mText = GBasicTextField:create()
-    mText:setText("M")
+    mText:setText("D")
     mText:setFontSize(10)
     mText:setColor({ r = 255, g = 255, b = 255 })
     mText:setPosition(12, 4)
     mText:setTouchable(false)
     header:addChild(mText)
     local titleLbl = GBasicTextField:create()
-    titleLbl:setText("vcminh")
+    titleLbl:setText("DEAD")
     titleLbl:setFontSize(12)
     titleLbl:setColor({ r = 240, g = 242, b = 248 })
     titleLbl:setPosition(32, 4)
@@ -8369,17 +8369,17 @@ function UI:CreatevcminhCard(x, y, w)
     body:addChild(zPlus)
     curY = curY + 27
     local footerLbl = GBasicTextField:create()
-    footerLbl:setText("V1.0.0 * Active")
+    footerLbl:setText("V2.5.5 * Active")
     footerLbl:setFontSize(11)
     footerLbl:setColor({ r = 80, g = 210, b = 120 })
     footerLbl:setPosition(w / 2 - 38, curY)
     footerLbl:setTouchable(false)
     body:addChild(footerLbl)
-    local lastvcminhToggleTime = 0
-    local function TogglevcminhCollapse()
+    local lastDEADToggleTime = 0
+    local function ToggleDEADCollapse()
         local now = os.clock()
-        if now - lastvcminhToggleTime < 0.20 then return end
-        lastvcminhToggleTime = now
+        if now - lastDEADToggleTime < 0.20 then return end
+        lastDEADToggleTime = now
         card.isCollapsed = not card.isCollapsed
         if card.isCollapsed then
             body:setVisible(false)
@@ -8411,12 +8411,12 @@ function UI:CreatevcminhCard(x, y, w)
                 context:stopPropagation()
             end
         end)
-        TogglevcminhCollapse()
+        ToggleDEADCollapse()
     end)
     header:addEventListener(UIEventType_Click, function()
         local now = os.clock()
-        if card.isCollapsed and (now - lastvcminhToggleTime >= 0.20) then
-            TogglevcminhCollapse()
+        if card.isCollapsed and (now - lastDEADToggleTime >= 0.20) then
+            ToggleDEADCollapse()
         end
     end)
     table.insert(UI.cards, card)
@@ -8438,9 +8438,9 @@ function UI:CreateFloatButton()
     local root = GetActiveUIRoot()
     local btn = GComponent:create()
     btn:retain()
-    pcall(function() btn:setName("vcminhFloatM") end)
-    btn.isvcminhFloatBtn = true
-    btn.name = "vcminhFloatM"
+    pcall(function() btn:setName("DEADFloatM") end)
+    btn.isDEADFloatBtn = true
+    btn.name = "DEADFloatM"
     btn:setSize(46, 46)
     btn:setPosition(20, 90)
     ApplyTopPriority(btn, 1000000)
@@ -8459,7 +8459,7 @@ function UI:CreateFloatButton()
     lbl:setPosition(15, 10)
     lbl:setFontSize(20)
     lbl:setColor({ r = 255, g = 255, b = 255 })
-    lbl:setText("M")
+    lbl:setText("D")
     lbl:setTouchable(false)
     btn:addChild(lbl)
 
@@ -8607,7 +8607,7 @@ function UI:SetZoom(delta)
             end)
         end
     end
-    ShowGameTipsWithoutFilter("#c00ffff[vcminh] Zoom: " .. math.floor(self.currentScale * 100) .. "%")
+    ShowGameTipsWithoutFilter("#c00ffff[DEAD] Zoom: " .. math.floor(self.currentScale * 100) .. "%")
 end
 function UI:Toggle()
     self.visible = not self.visible
@@ -8622,9 +8622,9 @@ function UI:Toggle()
     self:UpdateFloatButtonAppearance()
     self:EnsureAttached()
     if self.visible then
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã HIỆN Menu")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD] Đã HIỆN Menu")
     else
-        ShowGameTipsWithoutFilter("#cff5555[vcminh] Đã ẨN Menu (Nhấn nút M hoặc Right Ctrl để mở lại)")
+        ShowGameTipsWithoutFilter("#cff5555[DEAD] Đã ẨN Menu (Nhấn nút M hoặc Right Ctrl để mở lại)")
     end
 end
 function UI:ResetPositions()
@@ -8635,7 +8635,7 @@ function UI:ResetPositions()
     end
 end
 function UI:Destroy()
-    CleanupAllvcminhUI()
+    CleanupAllDEADUI()
     self.cards = {}
 end
 function UI:Init(keepVisible)
@@ -8649,7 +8649,7 @@ function UI:Init(keepVisible)
         self:Destroy()
         self.visible = targetVisible
         local cardW = 180
-    self:CreatevcminhCard(20, 30, cardW)
+    self:CreateDEADCard(20, 30, cardW)
     self:CreateCard({
         title = "KHU 2 (NGƯỜI CHƠI)",
         bubbleTag = "KHU 2",
@@ -8831,7 +8831,7 @@ function UI:Init(keepVisible)
     self:EnsureAttached()
     if GetInst and GetInst("MiniUIScheduler") and GetInst("MiniUIScheduler").regGloabel then
         self.schedulerKey = GetInst("MiniUIScheduler"):regGloabel(function()
-            if _G.vcminhUI_SessionId ~= currentSessionId then
+            if _G.DEADUI_SessionId ~= currentSessionId then
                 if self.schedulerKey then
                     pcall(function() GetInst("MiniUIScheduler"):unreg(self.schedulerKey) end)
                     self.schedulerKey = nil
@@ -8850,9 +8850,9 @@ function UI:Init(keepVisible)
     end)
     self.isInitializing = false
     if not ok then
-        print("[vcminh UI Error] Khởi tạo UI thất bại: " .. tostring(err))
+        print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
     else
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh Client] Đã nạp 107 chức năng! Nhấn logo M hoặc Right Ctrl để mở menu")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo M hoặc Right Ctrl để mở menu")
     end
 end
 local function CheckRightCtrlDown()
@@ -8877,7 +8877,7 @@ local function CheckRightCtrlDown()
 end
 threadpool:work(function()
     local rctrlLastState = false
-    while _G.vcminhUI_SessionId == currentSessionId do
+    while _G.DEADUI_SessionId == currentSessionId do
         threadpool:wait(0.04)
         local isDown = CheckRightCtrlDown()
         if isDown and not rctrlLastState then
@@ -8890,7 +8890,7 @@ threadpool:work(function()
 end)
 threadpool:work(function()
     threadpool:wait(0.2)
-    if _G.vcminhUI_SessionId == currentSessionId then
+    if _G.DEADUI_SessionId == currentSessionId then
         UI:Init()
     end
 end)
@@ -8926,7 +8926,7 @@ function IsProcessedUin(uin, ttl)
 end
 
 threadpool:work(function()
-    while _G.vcminhUI_SessionId == currentSessionId do
+    while _G.DEADUI_SessionId == currentSessionId do
         CleanupProcessedUins(UIN_CACHE_TTL)
         if IsInMap() then
             RunInMapForAllUin(function(uin)
