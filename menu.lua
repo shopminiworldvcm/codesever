@@ -8938,11 +8938,18 @@ threadpool:work(function()
 							"/storage/emulated/0/Android/data/com.miniworldgame.creata.vn/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
 							"files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
 							"miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
-							"data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2"
+							"data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
+							"/storage/emulated/0/Android/data/com.playmini.miniworld/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67345/res.policyAgeControl.data2",
+							"/storage/emulated/0/Android/data/com.miniworldgame.creata.vn/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67345/res.policyAgeControl.data2",
+							"files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67345/res.policyAgeControl.data2",
+							"miniplay/data/www/http___acchm.miniworldgame.com_4000/67345/res.policyAgeControl.data2",
+							"data/www/http___acchm.miniworldgame.com_4000/67345/res.policyAgeControl.data2",
 						}
 						if appData then
 							table.insert(paths, appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2")
 							table.insert(paths, appData .. "\\miniworlddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2")
+							table.insert(paths, appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.policyAgeControl.data2")
+							table.insert(paths, appData .. "\\miniworlddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.policyAgeControl.data2")
 						end
 						local content = [[f9c0fe23d17a7b9636b939e4e4edcd5exHtirrzKRzb+r4aUx0f4hgbjNN87Oe/A4lOftSqf3iGvG8cayL+2ji9Y1y0XckodRMZr9VZg6wpkUEZ/dCwJ8ZwYbkZhpUQimBZkzEoyZ2g+/qarUu75TUdbUFWWdJHxuD+ObUzolX0y/ziPcUPy+OEcRdZKSIhO0yMo6BZYB871tEUL8jfo0hJFJgqVX5C7VgW3gjIMLHnUCU8K7AAOsQRI1rfLEIN5IBtZTgu24HXue3UIdyfGOyt8Kefqcq19dMYZstP17TUfb7vgQr7Q6YwTiiFZuzOiKVLVQmNPn1nx8oQV8+7EEqjJgyCgASfGnzdfGfmU4CxmHUpm/LjuGkvPvDhO8fQIllkBGjlcSoA=]]
 						if io and io.open then
