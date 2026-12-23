@@ -48,8 +48,12 @@ function ShowPlayerList(callback, title, onCancel)
     _G._tempPlayerCancel = onCancel
     _G._tempPlayerTitle = title
     local HomeEvent = UIMgr:GetCtrl("HomeEventRecord")
+    local originalOnClick = HomeEvent.EnterFriendHomeBtn_OnClick
+    local originalOnClose = HomeEvent.OnClose
     function HomeEvent:EnterFriendHomeBtn_OnClick()
         UIMgr:Close("HomeEventRecord")
+        HomeEvent.EnterFriendHomeBtn_OnClick = originalOnClick
+        HomeEvent.OnClose = originalOnClose
         local selectedUin = this:GetClientID()
         ShowGameTipsWithoutFilter("#c00ffffĐã chọn người chơi:" .. selectedUin)
         if _G._tempPlayerCallback then
@@ -65,8 +69,9 @@ function ShowPlayerList(callback, title, onCancel)
             end)
         end
     end
-    local originalOnClose = HomeEvent.OnClose
     function HomeEvent:OnClose(...)
+        HomeEvent.EnterFriendHomeBtn_OnClick = originalOnClick
+        HomeEvent.OnClose = originalOnClose
         if _G._tempPlayerCancel then
             local cancel = _G._tempPlayerCancel
             _G._tempPlayerCallback = nil
@@ -324,8 +329,9 @@ end
 
 function zdsw()
     getglobal("CreateMonsterFrame"):Show()
-    
-      local CreateMonsterTable = {
+end
+
+local CreateMonsterTable = {
 	config = {
 
 		widgetAttributes = {
@@ -850,13 +856,13 @@ function UpdateCreateMonsterFrame()
 			if 1 < i and attributes[i].CanShow then
 				pointY = pointY + height[attributes[i].Type]
 			end
+			if attributes[i].CanShow then
+				frame:Show()
+			else
+				frame:Hide()
+			end
 		else
 			Log("ERROR : uiFrame is nil")
-		end
-		if attributes[i].CanShow then
-			frame:Show()
-		else
-			frame:Hide()
 		end
 		widgetIndex[attributes[i].Type] = widgetIndex[attributes[i].Type] + 1
 	end
@@ -922,17 +928,21 @@ function SetChooseOrganismFrameTab()
 			local normal = getglobal("ChooseOrganismFrameTabs" .. i .. "Normal")
 			local checked = getglobal("ChooseOrganismFrameTabs" .. i .. "Checked")
 			tab:SetClientID(i)
-			if defs[i] and defs[i].Type == curChooseType then
-				normal:Hide()
-				checked:Show()
+			if defs[i] then
+				if defs[i].Type == curChooseType then
+					normal:Hide()
+					checked:Show()
+				else
+					normal:Show()
+					checked:Hide()
+				end
+				tab:Show()
+				local type = defs[i].Type
+				local nameStr = main.constants.TAB_NAME_STRING_ID[type]
+				name:SetText(nameStr or "Phân loại" .. type)
 			else
-				normal:Show()
-				checked:Hide()
+				tab:Hide()
 			end
-			tab:Show()
-			local type = defs[i].Type
-			local nameStr = main.constants.TAB_NAME_STRING_ID[type]
-			name:SetText(nameStr or "Phân loại" .. type)
 		end
 	end
 end
@@ -1105,9 +1115,12 @@ function CreateSwitchTemplateBtn_OnClick(swithcName, state)
 	end
 	UpdateCreateMonsterFrame()
 end
-end
 
 function hzwj()
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local myUin = AccountManager:getUin()
 local size = ClientCurGame:requireArrayOfPlayers(-1, -1)
 for i = 1, size do
@@ -1152,6 +1165,10 @@ function djdz()
     end
 end
 function czbbd()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local new_x, new_y, new_z = x / 100, y / 100, z / 100
     local tdata = {
@@ -1192,6 +1209,10 @@ PlayerCenterFrameHeadChange_OnClick(1);
 end
 
 function qcwp()
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
 local new_x, new_y, new_z = x / 100, y / 100, z / 100
 
@@ -1273,16 +1294,12 @@ BanItem(CurMainPlayer:getCurToolID());
 local isStartMapEdit = MapEditManager:GetIsStartEdit()
 			if not isStartMapEdit then 
 				local param = {disableOperateUI = true}
-				-- GetInst("UIManager"):Open("MapEdit", param)
 				if not GetInst("MiniUIManager"):IsShown("MapEditAutoGen") then
 					GetInst("MiniUIManager"):OpenUI("MapEditMainFrame", "miniui/miniworld/ugc_mapEdit", "MapEditAutoGen", param)
 				end
 				standReportEvent("2001", "MINI_MINEMAP_GAME_1", "", "develop_terraineditor")
 			else
 				MapEditManager:ExcuteCmdWithRBClicked()
-                -- if GetInst("UIManager"):GetCtrl("MapEdit") then
-                --     GetInst("UIManager"):GetCtrl("MapEdit"):MapEditUseStatistics()
-                -- end
 				if GetInst("MiniUIManager"):GetCtrl("MapEdit") then
 					GetInst("MiniUIManager"):GetCtrl("MapEdit"):MapEditUseStatistics()
 				end
@@ -1291,6 +1308,10 @@ end
 end
 
 function jqsw()
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local pickedActor = CurMainPlayer:GetPickActor()
 local commonNameList = {
     "ice_qicaihua_01", "bossblock_room","aotu_06_leishenzhichui","jiguang01"
@@ -1358,14 +1379,14 @@ GetInst("MessageBoxInterface"):dualBtnBox(
     function(userData, btnType)
         if btnType == 0 then 
 
-            _G.dtms_enabled = false
+            _G.wjzxms_enabled = false
             ShowGameTipsWithoutFilter("#cFF0000Đã dừng hạ gục tức thì")
         elseif btnType == 1 then 
-            _G.dtms_enabled = true
+            _G.wjzxms_enabled = true
 
             if not ClientCurGame or not ClientCurGame:isInGame() then
                 ShowGameTipsWithoutFilter("#cFF0000Hãy vào phòng game trước")
-                _G.dtms_enabled = false
+                _G.wjzxms_enabled = false
                 return
             end
 
@@ -1375,7 +1396,7 @@ GetInst("MessageBoxInterface"):dualBtnBox(
             
             if #uin_list == 0 then
                 ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi khác")
-                _G.dtms_enabled = false
+                _G.wjzxms_enabled = false
                 return
             end
 
@@ -1412,20 +1433,25 @@ GetInst("MessageBoxInterface"):dualBtnBox(
 
                 if whitelist[targetUin] then
                     ShowGameTipsWithoutFilter("#RCấm sử dụng chức năng này với VIP", 3)
-                    _G.dtms_enabled = false 
+                    _G.wjzxms_enabled = false 
                     return
                 end
                 ShowGameTipsWithoutFilter("#c00ffffĐã chọn người chơi:" .. targetUin .. ", bắt đầu vòng lặp hạ gục tức thì")
 
                 threadpool:work(function()
-                local pickedActor = CurMainPlayer:GetPickActor()
+                local pickedActor = CurMainPlayer and CurMainPlayer:GetPickActor() or nil
+                        if not pickedActor then
+                            _G.wjzxms_enabled = false
+                            ShowGameTipsWithoutFilter("#cFF0000Không có đối tượng nào tại tâm ngắm")
+                            return
+                        end
                         if pickedActor then
                             local objid = pickedActor:getObjId()
                             local objType = pickedActor:getObjType()
                     local myUin = AccountManager:getUin()
                     local loopCount = 0
                     
-                    while _G.dtms_enabled do
+                    while _G.wjzxms_enabled do
                         loopCount = loopCount + 1
 
                         if loopCount % 10 == 1 then
@@ -1556,11 +1582,11 @@ GetInst("MessageBoxInterface"):dualBtnBox(
 
                     ShowGameTipsWithoutFilter("#cFF0000Vòng lặp hạ gục tức thì kết thúc, tổng số lần tấn công " .. loopCount .. " lần")
                 end
-                end)  -- 结束 threadpool:work
-            end  -- 结束 ctrl:EnterFriendHomeBtn_OnClick
-        end  -- 结束 elseif
-    end  -- 结束 function(userData, btnType)
-)  -- 结束 dualBtnBox
+                end)
+            end
+        end
+    end
+)
 end
 
 
@@ -1569,7 +1595,6 @@ InitGameAPI()
 GameVmTriggerInit()
 local playerUin = AccountManager:getUin()
 
--- 获取准心位置
 local ret, posx, posy, posz = GameVM.Player:getAimPos(playerUin)
 
 if ret == ErrorCode.OK then
@@ -1622,6 +1647,10 @@ if ClientCurGame:isInGame() and CurWorld and CurWorld:getOWID() and AccountManag
 
 
 function yfgb()
+if not IsInMap() then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 tdata = {}
     tdata[1] = "minitimer2";
     tdata[2] = "createTimer";
@@ -1656,15 +1685,14 @@ threadpool:wait(5.0)
             [3] = { targetUin }
         }
         ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, removeData)
-        
-        tdata = {}
+    end
+    end
+    end
+    tdata = {}
     tdata[1] = "gamerule";
     tdata[2] = "setAllowMidwayJoin";
     tdata[3] = {0}
     ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, tdata)
-    end
-    end
-    end
     end
 local nicknameCache = {}
 
@@ -1918,6 +1946,10 @@ function zdgz()
 end
 
 function zxsw()
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local pickedActor = CurMainPlayer:GetPickActor()
 
 if pickedActor then
@@ -2411,6 +2443,10 @@ function wfgj()
 end
 
 function qtxr()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local num = ClientCurGame:getNumPlayerBriefInfo()
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local new_x, new_y, new_z = x / 100, y / 100, z / 100
@@ -2449,6 +2485,10 @@ function czgw()
 end
 
 function phfk()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local gridX, gridY, gridZ = x / 100, y / 100, z / 100
     
@@ -2555,7 +2595,10 @@ end
 
 
 function bfyx()
-
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
 local new_x = x / 100
 local new_y = y / 100
@@ -2567,10 +2610,9 @@ end
 function sqxz()
 Rxz = {1001, 1002, 1003, 1004, 1005, 1006, 1008, 1010, 1011, 1012, 1014, 1015, 1017, 1018, 1019, 1020}
 
-    for dm = 1, 22 do
-        local index = dm + 1  
-        if Rxz[index] then
-            ArchievementGetInstance().func:Report2Server(Rxz[index], {pos = 838384, add = 2001, count = 2001})
+    for dm = 1, #Rxz do
+        if Rxz[dm] then
+            ArchievementGetInstance().func:Report2Server(Rxz[dm], {pos = 838384, add = 2001, count = 2001})
         end
     end   
     end
@@ -2639,12 +2681,14 @@ end
 
 
 function bcfhd()
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
 local base_x = x / 100
 local base_y = y / 100
 local base_z = z / 100
-for dx = -1, 1 do
-
 ShowPlayerList(function(uin)
 if whitelist[uin] then
         if ShowGameTipsWithoutFilter then
@@ -2660,7 +2704,6 @@ if whitelist[uin] then
     tdata[3] = {uin,base_x,base_y,base_z}
 ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, tdata)
     end, "Chỉ định điểm hồi sinh của người chơi")
-    end
     end
 
 function fhxk()
@@ -2888,7 +2931,6 @@ end
 function zdcsrl()
     ShowPlayerList(function(uin)
         local uin_ = uin
-        -- AccountManager.cluster.buddysvr.route('gm.kick', uin_);
     end, "Dịch chuyển một người")
 end
 
@@ -3027,22 +3069,22 @@ GetInst("MessageBoxInterface"):dualBtnBox(
     nil,   
     function(userData, btnType)
         if btnType == 0 then  
-            _G.ztmn_enabled = false
+            _G.fsjg_enabled = false
             ShowGameTipsWithoutFilter("#cFF0000Laser đã dừng")
             
         elseif btnType == 1 then 
-            _G.ztmn_enabled = true
+            _G.fsjg_enabled = true
             ShowGameTipsWithoutFilter("#c00ffffLaser đã bật - từ mọi hướng")
 
             threadpool:work(function()
-                while _G.ztmn_enabled do
+                while _G.fsjg_enabled do
 
                     local my_x, my_y, my_z = CurMainPlayer:getPosition(0, 0, 0)
                     local center_x = my_x / 100
                     local center_y = my_y / 100
                     local center_z = my_z / 100
 
-                    for angle = 0, 315, 45 do  -- 0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°
+                    for angle = 0, 315, 45 do
                         local rad = math.rad(angle) 
 
                         local distance = math.random(50, 100)
@@ -3159,7 +3201,7 @@ GetInst("MessageBoxInterface"):dualBtnBox(
 
             local uin_list = GetPlayerUinList()
             
-            if #uin_list <= 1 then
+            if #uin_list == 0 then
                 ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi khác")
                 _G.control_enabled = false
                 return
@@ -3700,6 +3742,10 @@ ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, tdata)
 end
 
 function czzy()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local base_x, base_y, base_z = x / 100, y / 100, z / 100
     
@@ -3828,7 +3874,7 @@ function sjyd()
 end
 
 function csfy()
-    if not ClientCurGame or ClientCurGame._originalSendChat then return end
+    if not ClientCurGame or ClientCurGame._originalSendChat or type(ClientCurGame.sendChat) ~= "function" then return end
     
     local START_R, START_G, START_B = 255, 170, 255
     local END_R, END_G, END_B = 255, 238, 187
@@ -3877,13 +3923,15 @@ function csfy()
         
         if type(originalSendChat) == "function" then
             originalSendChat(self, coloredMsg)
-        else
-            ClientCurGame.sendChat(self, coloredMsg)
         end
     end
 end
 
 function czjb()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local base_x, base_y, base_z = x / 100, y / 100, z / 100
     
@@ -3907,6 +3955,10 @@ function czjb()
 end
 
 function czjy()
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local base_x, base_y, base_z = x / 100, y / 100, z / 100
 
@@ -3970,7 +4022,10 @@ end
                    
 
 function czhh()
-
+    if not IsInMap() or not CurMainPlayer then
+        ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+        return
+    end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local center_x, center_y, center_z = x / 100, y / 100, z / 100
 
@@ -4229,7 +4284,6 @@ end
 function zdjqr()
     ShowPlayerList(function(uin)
      if whitelist[uin] then
-        -- 弹出提示（请根据实际环境选择合适的函数）
         if ShowGameTipsWithoutFilter then
             ShowGameTipsWithoutFilter("#RCấm sử dụng chức năng này với VIP", 3)
         else
@@ -4245,7 +4299,6 @@ end
 function zdkr()
     ShowPlayerList(function(uin)
      if whitelist[uin] then
-        -- 弹出提示（请根据实际环境选择合适的函数）
         if ShowGameTipsWithoutFilter then
             ShowGameTipsWithoutFilter("#RCấm sử dụng chức năng này với VIP", 3)
         else
@@ -4309,7 +4362,10 @@ end
 
 
 function dtly()
-
+if not IsInMap() or not CurMainPlayer then
+    ShowGameTipsWithoutFilter("#cFF7aadHãy vào phòng trước")
+    return
+end
 local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
 local center_x, center_y, center_z = x / 100, y / 100, z / 100
 
@@ -4446,6 +4502,7 @@ function cggj()
 end
 
 function jdfk(aa)
+    if not IsInMap() or not CurMainPlayer then return end
     local x, y, z = CurMainPlayer:getPosition(0, 0, 0)
     local new_x, new_y, new_z = x / 100, (y / 100) - 1, z / 100
     local tdata = {
@@ -4859,18 +4916,33 @@ ShowTextInputSafe(function(text)
         end
     end)
 end
+local customLangStrings = {
+	[3499] = "Giao diện chức năng VIP",
+	[9998] = "Chống PC hạ gục tức thì",
+	[9997] = "Làm treo PC",
+	[9996] = "Hạ gục lặp toàn phòng",
+	[9995] = "Hạ gục tức thì bỏ qua danh sách trắng",
+	[9994] = "Tùy chỉnh bắn vật thể ném",
+	[9993] = "Chỉ định C người chơi",
+	[9992] = "Siêu hạ gục tức thì",
+	[9991] = "Chỉ định phát vô hạn",
+}
+
 function SwithLangFrame_OnShow()
 	if ClientCurGame and ClientCurGame:isInGame() then
 		ClientCurGame:setOperateUI(true)
 	end
-	local oldGetS = GetS
-GetS = function(id)
-    if id == 3499 then
-        return "Giao diện chức năng VIP"
-    end
-    return oldGetS(id)
-end
-getglobal("SwitchLangFrameTitleFrameName"):SetText(GetS(3499))
+	if not _G._vcminhGetSHooked then
+		local oldGetS = GetS
+		GetS = function(id)
+			if customLangStrings[id] then
+				return customLangStrings[id]
+			end
+			return oldGetS(id)
+		end
+		_G._vcminhGetSHooked = true
+	end
+	getglobal("SwitchLangFrameTitleFrameName"):SetText(GetS(3499))
 
 	if lang_now == 999 then
 		lang_now = get_game_lang()
@@ -4943,96 +5015,41 @@ getglobal("SwitchLangFrameTitleFrameName"):SetText(GetS(3499))
 						end
 					elseif txt_ then
 						if i == 0 then
-		         txt_:SetText(GetS(3497))
+							txt_:SetText(GetS(3497))
 						elseif i == 1 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9998 then
-        return "Chống PC hạ gục tức thì"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9998))
-elseif i == 2 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9997 then
-        return "Làm treo PC"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9997))
-elseif i == 3 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9996 then
-        return "Hạ gục lặp toàn phòng"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9996))
-elseif i == 4 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9995 then
-        return "Hạ gục tức thì bỏ qua danh sách trắng"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9995))
-elseif i == 5 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9994 then
-        return "Tùy chỉnh bắn vật thể ném"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9994))
-elseif i == 6 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9993 then
-        return "Chỉ định C người chơi"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9993))
-
-elseif i == 7 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9992 then
-        return "Siêu hạ gục tức thì"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9992))
-elseif i == 8 then
-							local oldGetS = GetS
-GetS = function(id)
-    if id == 9991 then
-        return "Chỉ định phát vô hạn"
-    end
-    return oldGetS(id)
-end
-txt_:SetText(GetS(9991))
+							txt_:SetText(GetS(9998))
+						elseif i == 2 then
+							txt_:SetText(GetS(9997))
+						elseif i == 3 then
+							txt_:SetText(GetS(9996))
+						elseif i == 4 then
+							txt_:SetText(GetS(9995))
+						elseif i == 5 then
+							txt_:SetText(GetS(9994))
+						elseif i == 6 then
+							txt_:SetText(GetS(9993))
+						elseif i == 7 then
+							txt_:SetText(GetS(9992))
+						elseif i == 8 then
+							txt_:SetText(GetS(9991))
 						elseif i == 15 then
 							txt_:SetText("Malaysia")
 						else
 							txt_:SetText(GetS(973 + i))
 						end
 					end
-				elseif i < 3 then
-					txt_:SetText(GetS(3495 + i))
-				elseif i == 15 then
-					txt_:SetText("Malaysia")
-				else
-					txt_:SetText(GetS(972 + i))
+				elseif txt_ then
+					if i < 3 then
+						txt_:SetText(GetS(3495 + i))
+					elseif i == 15 then
+						txt_:SetText("Malaysia")
+					else
+						txt_:SetText(GetS(972 + i))
+					end
 				end
 			end
 		end
-		hasExcepted = hasExcepted and false
+		hasExcepted = false
 	end
 	if isOversea then
 		getglobal("SwitchLangFrameLayoutOversea"):UpdateLayout()
@@ -5045,59 +5062,35 @@ txt_:SetText(GetS(9991))
 end
 
 function setLangChecked(op)
-
     local isOversea = get_game_env() >= 10
-
-
-        lang_list = {
-            2,  
-            1,  
-            3,   
-            4, 
-            5,  
-            6, 
-            7,  
-            8,  
-            9,  
-            10, 
-            11, 
-            12, 
-            13,  
-            14,  
-            15,  
-            16,  
-            17
-        }
-
+    lang_list = {
+        2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
+    }
+    if isOversea then
         for k, v in pairs(lang_list) do
-
             local btn = getglobal("SwitchLangFrameLayoutOverseaLang" .. k - 1)
-            
             if btn then
-
                 if v == op then
-                    Log("v==" .. op)  
-                    btn:Enable()   
+                    Log("v==" .. op)
+                    btn:Enable()
                 else
-                    Log("v!=" .. op)  
-                    btn:Enable()    
-                    btn:DisChecked() 
+                    Log("v!=" .. op)
+                    btn:Enable()
+                    btn:DisChecked()
                 end
             end
         end
     else
         for k, v in pairs(lang_list) do
             local btn = getglobal("SwitchLangFrameLayoutLang" .. v)
-            
             if btn then
-
                 if v == op then
-                    Log("v==" .. op) 
-          btn:Enable()   
+                    Log("v==" .. op)
+                    btn:Enable()
                 else
-                    Log("v!=" .. op) 
-                    btn:Enable()     
-                    btn:DisChecked()   
+                    Log("v!=" .. op)
+                    btn:Enable()
+                    btn:DisChecked()
                 end
             end
         end
@@ -5206,13 +5199,13 @@ GetInst("MessageBoxInterface"):dualBtnBox(
     nil, 
     function(userData, btnType)
         if btnType == 0 then 
-            _G.dtms_enabled = false
+            _G.cjms_enabled = false
             ShowGameTipsWithoutFilter("#cFF0000Đã dừng hạ gục tức thì")
         elseif btnType == 1 then 
-            _G.dtms_enabled = true
+            _G.cjms_enabled = true
             if not ClientCurGame or not ClientCurGame:isInGame() then
                 ShowGameTipsWithoutFilter("#cFF0000Hãy vào phòng game trước")
-                _G.dtms_enabled = false
+                _G.cjms_enabled = false
                 return
             end
             LoadHomelandLuas()
@@ -5220,7 +5213,7 @@ GetInst("MessageBoxInterface"):dualBtnBox(
             
             if #uin_list == 0 then
                 ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi khác")
-                _G.dtms_enabled = false
+                _G.cjms_enabled = false
                 return
             end
             local data = {
@@ -5258,10 +5251,10 @@ GetInst("MessageBoxInterface"):dualBtnBox(
                 threadpool:work(function()
                     local myUin = AccountManager:getUin()
                     
-                    while _G.dtms_enabled do
+                    while _G.cjms_enabled do
                         threadpool:wait(0.05)
                         for loopCount = 1, 10 do
-                            if not _G.dtms_enabled then
+                            if not _G.cjms_enabled then
                                 break
                             end
                             local dAttack = {
@@ -5384,15 +5377,15 @@ GetInst("MessageBoxInterface"):dualBtnBox(
                             pcall(function() 
                                 ScriptSupportTask:reportTaskToHost(SSTASKID.HOST_BordCast, t4) 
                             end)
-                            if loopCount % 100 == 0 then
-                                ShowGameTipsWithoutFilter("#c00ffffTiến độ vòng này " .. loopCount .. "/1000")
+                            if loopCount % 10 == 0 then
+                                ShowGameTipsWithoutFilter("#c00ffffTiến độ vòng này " .. loopCount .. "/10")
                             end
                         end
-                        if not _G.dtms_enabled then
+                        if not _G.cjms_enabled then
                             break
                         end
-                        ShowGameTipsWithoutFilter("#c00ffffĐã hoàn thành 1000 lần hạ gục tức thì, tạm dừng 1 giây để tránh treo")
-                        threadpool:wait(5)
+                        ShowGameTipsWithoutFilter("#c00ffffĐã hoàn thành 10 lần hạ gục tức thì, tạm dừng 1 giây để tránh treo")
+                        threadpool:wait(1)
                     end
                     local enableAttack = {
                         [1] = "player",
@@ -5563,13 +5556,13 @@ ShowTextInputSafe(function(text)
         nil,
         function(userData, btnType)
             if btnType == 0 then
-                _G.ztmn_enabled = false
+                _G.zdtzw_enabled = false
                 ShowGameTipsWithoutFilter("#cFF0000Đã dừng")
             elseif btnType == 1 then
-                _G.ztmn_enabled = true
+                _G.zdtzw_enabled = true
                 ShowGameTipsWithoutFilter("#c00ffffĐã bật - ID vật phẩm:" .. itemId)
                 threadpool:work(function()
-                    while _G.ztmn_enabled do
+                    while _G.zdtzw_enabled do
                         local my_x, my_y, my_z = CurMainPlayer:getPosition(0, 0, 0)
                         local center_x = my_x / 100
                         local center_y = my_y / 100
@@ -5701,27 +5694,26 @@ GetInst("MessageBoxInterface"):dualBtnBox(
     function(userData, btnType)
         if btnType == 0 then
             _G.dffz_enabled = false
+            _G.dffz_session = (_G.dffz_session or 0) + 1
             ShowGameTipsWithoutFilter("#cFF0000Đã dừng")
         elseif btnType == 1 then
-            _G.dffz_enabled = false
-            if _G.dffz_thread then
-                _G.dffz_thread = nil
-            end
-            threadpool:wait(0.1)
             _G.dffz_enabled = true
+            _G.dffz_session = (_G.dffz_session or 0) + 1
+            local session = _G.dffz_session
             ShowGameTipsWithoutFilter("#c00ffffĐã bật")
             if whitelist == nil then
                 whitelist = {}
             end
             _G.dffz_thread = threadpool:work(function()
+                threadpool:wait(0.1)
                 local loopCount = 0
-                while _G.dffz_enabled do
+                while _G.dffz_enabled and _G.dffz_session == session do
                     loopCount = loopCount + 1
                     xpcall(function()
                         local myUin = AccountManager:getUin()
                         local size = ClientCurGame:requireArrayOfPlayers(-1, -1)
                         for i = 1, size do
-                            if not _G.dffz_enabled then break end
+                            if not _G.dffz_enabled or _G.dffz_session ~= session then break end
                             local targetPlayer = ClientCurGame:getIthPlayerInArray(i - 1)
                             if targetPlayer then
                                 local targetUin = targetPlayer:getUin()
@@ -5891,20 +5883,20 @@ GetInst("MessageBoxInterface"):dualBtnBox(
     nil,
     function(userData, btnType)
         if btnType == 0 then
-            _G.dtms_enabled = false
+            _G.mswsbmd_enabled = false
             ShowGameTipsWithoutFilter("#cFF0000Đã dừng hạ gục tức thì")
         elseif btnType == 1 then
-            _G.dtms_enabled = true
+            _G.mswsbmd_enabled = true
             if not ClientCurGame or not ClientCurGame:isInGame() then
                 ShowGameTipsWithoutFilter("#cFF0000Hãy vào phòng game trước")
-                _G.dtms_enabled = false
+                _G.mswsbmd_enabled = false
                 return
             end
             LoadHomelandLuas()
             local uin_list = GetPlayerUinList()
             if #uin_list == 0 then
                 ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi khác")
-                _G.dtms_enabled = false
+                _G.mswsbmd_enabled = false
                 return
             end
             local data = {
@@ -5933,7 +5925,7 @@ GetInst("MessageBoxInterface"):dualBtnBox(
                 threadpool:work(function()
                     local myUin = AccountManager:getUin()
                     local loopCount = 0
-                    while _G.dtms_enabled do
+                    while _G.mswsbmd_enabled do
                         loopCount = loopCount + 1
                         if loopCount % 10 == 1 then
                             local keepDisable = {
