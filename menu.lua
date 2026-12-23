@@ -8852,7 +8852,7 @@ function UI:Init(keepVisible)
     if not ok then
         print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
     else
-        ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo M hoặc Right Ctrl để mở menu")
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
     end
 end
 local function CheckRightCtrlDown()
