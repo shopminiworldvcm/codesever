@@ -7902,36 +7902,50 @@ end
 
 _G.vcminhUI_SessionId = (_G.vcminhUI_SessionId or 0) + 1
 local currentSessionId = _G.vcminhUI_SessionId
-local function CleanupAllvcminhUI()
-    if _G.vcminhUI and _G.vcminhUI.cards then
-        for _, card in ipairs(_G.vcminhUI.cards) do
-            if card and not tolua.isnull(card) then
-                pcall(function() card:removeFromParent() end)
-            end
-        end
-        _G.vcminhUI.cards = {}
+
+local function GetActiveUIRoot()
+    local sceneMgr = GetInst and GetInst("MiniUISceneMgr")
+    local uiMgr = GetInst and GetInst("MiniUIManager")
+    local curRoot = sceneMgr and sceneMgr.getCurrentSceneRootNode and sceneMgr:getCurrentSceneRootNode()
+    if (not curRoot or tolua.isnull(curRoot)) and GRoot and GRoot.getInstance then
+        curRoot = GRoot:getInstance()
     end
-    if _G.vcminh2UI and _G.vcminh2UI.cards and _G.vcminh2UI.cards ~= (_G.vcminhUI and _G.vcminhUI.cards) then
-        for _, card in ipairs(_G.vcminh2UI.cards) do
-            if card and not tolua.isnull(card) then
-                pcall(function() card:removeFromParent() end)
-            end
-        end
-        _G.vcminh2UI.cards = {}
+    if (not curRoot or tolua.isnull(curRoot)) and uiMgr and uiMgr.InitUIScene then
+        curRoot = uiMgr:InitUIScene()
     end
+    return curRoot
+end
+
+local function ApplyTopPriority(obj, sortingOrder)
+    if not obj or tolua.isnull(obj) then return end
+    if FS_TOOLTIP and obj.SetFrameStrata then
+        pcall(function() obj:SetFrameStrata(FS_TOOLTIP) end)
+    elseif FS_HIGH and obj.SetFrameStrata then
+        pcall(function() obj:SetFrameStrata(FS_HIGH) end)
+    end
+    if obj.SetFrameLevel then
+        pcall(function() obj:SetFrameLevel(99999) end)
+    end
+    if obj.setSortingOrder then
+        pcall(function() obj:setSortingOrder(sortingOrder or 999998) end)
+    end
+end
+
+local function CleanupCardsInRoot(root)
+    if not root or tolua.isnull(root) then return end
     pcall(function()
-        local root = GRoot:getInstance()
-        if root and root.numChildren then
-            for i = root.numChildren - 1, 0, -1 do
+        if root.numChildren then
+            local count = type(root.numChildren) == "function" and root:numChildren() or root.numChildren
+            for i = count - 1, 0, -1 do
                 local child = root:getChildAt(i)
                 if child and not tolua.isnull(child) then
                     local isvcminh = false
-                    if child.isvcminhCard or child.name == "vcminhCard" or child.headerH == 26 or child.isCollapsed ~= nil then
+                    if child.isvcminhCard or child.isvcminhFloatBtn or child.name == "vcminhCard" or child.name == "vcminhFloatM" or child.headerH == 26 or child.isCollapsed ~= nil then
                         isvcminh = true
                     end
                     if not isvcminh and child.getName then
                         local ok, name = pcall(function() return child:getName() end)
-                        if ok and type(name) == "string" and (name == "vcminhCard" or string.find(name, "vcminhCard")) then
+                        if ok and type(name) == "string" and (name == "vcminhCard" or name == "vcminhFloatM" or string.find(name, "vcminhCard")) then
                             isvcminh = true
                         end
                     end
@@ -7943,14 +7957,61 @@ local function CleanupAllvcminhUI()
         end
     end)
 end
+
+local function CleanupAllvcminhUI()
+    if _G.vcminhUI and _G.vcminhUI.schedulerKey then
+        pcall(function() GetInst("MiniUIScheduler"):unreg(_G.vcminhUI.schedulerKey) end)
+        _G.vcminhUI.schedulerKey = nil
+    end
+    if _G.vcminhUI and _G.vcminhUI.floatBtn then
+        if not tolua.isnull(_G.vcminhUI.floatBtn) then
+            pcall(function()
+                _G.vcminhUI.floatBtn:removeFromParent()
+                _G.vcminhUI.floatBtn:release()
+            end)
+        end
+        _G.vcminhUI.floatBtn = nil
+    end
+    if _G.vcminhUI and _G.vcminhUI.cards then
+        for _, card in ipairs(_G.vcminhUI.cards) do
+            if card and not tolua.isnull(card) then
+                pcall(function()
+                    card:removeFromParent()
+                    card:release()
+                end)
+            end
+        end
+        _G.vcminhUI.cards = {}
+    end
+    if _G.vcminh2UI and _G.vcminh2UI.cards and _G.vcminh2UI.cards ~= (_G.vcminhUI and _G.vcminhUI.cards) then
+        for _, card in ipairs(_G.vcminh2UI.cards) do
+            if card and not tolua.isnull(card) then
+                pcall(function()
+                    card:removeFromParent()
+                    card:release()
+                end)
+            end
+        end
+        _G.vcminh2UI.cards = {}
+    end
+    if GRoot and GRoot.getInstance then
+        CleanupCardsInRoot(GRoot:getInstance())
+    end
+    local sceneMgr = GetInst and GetInst("MiniUISceneMgr")
+    if sceneMgr and sceneMgr.getCurrentSceneRootNode then
+        CleanupCardsInRoot(sceneMgr:getCurrentSceneRootNode())
+    end
+end
 CleanupAllvcminhUI()
 _G.vcminhUI = _G.vcminhUI or _G.vcminh2UI or {}
 _G.vcminh2UI = _G.vcminhUI
 local UI = _G.vcminhUI
 UI.cards = {}
-UI.visible = true
+UI.floatBtn = nil
+UI.visible = false
 UI.currentScale = 1.0
 UI.isInitializing = false
+UI.lastKnownUin = nil
 rwjs = rwjs_speed or rwjs
 if not jzjr then
     jzjr = function()
@@ -8013,7 +8074,7 @@ function UI:CreateItemButton(parent, name, x, y, w, h, onClick)
     return btn
 end
 function UI:CreateCard(cfg)
-    local root = GRoot:getInstance()
+    local root = GetActiveUIRoot()
     local w = cfg.w or 180
     local headerH = 26
     local itemH = 22
@@ -8022,15 +8083,22 @@ function UI:CreateCard(cfg)
     local bodyH = #items * (itemH + gap) + 6
     local totalH = headerH + bodyH
     local card = GComponent:create()
+    card:retain()
     pcall(function() card:setName("vcminhCard") end)
     card.isvcminhCard = true
     card.name = "vcminhCard"
     card:setSize(w, totalH)
     card:setPosition(cfg.x, cfg.y)
-    card:setSortingOrder(99995)
+    ApplyTopPriority(card, 999998)
     card:setTouchable(true)
     card:setDraggable(true)
-    root:addChild(card)
+    if self.currentScale and self.currentScale ~= 1.0 then
+        pcall(function() card:setScale(self.currentScale, self.currentScale) end)
+    end
+    card:setVisible(self.visible == true)
+    if root and not tolua.isnull(root) then
+        root:addChild(card)
+    end
     card.defaultX = cfg.x
     card.defaultY = cfg.y
     card.totalH = totalH
@@ -8159,21 +8227,28 @@ function UI:CreateCard(cfg)
     return card
 end
 function UI:CreatevcminhCard(x, y, w)
-    local root = GRoot:getInstance()
+    local root = GetActiveUIRoot()
     w = w or 180
     local headerH = 26
     local totalH = 82
     local accentColor = { r = 0.50, g = 0.60, b = 0.85, a = 1.0 }
     local card = GComponent:create()
+    card:retain()
     pcall(function() card:setName("vcminhCard") end)
     card.isvcminhCard = true
     card.name = "vcminhCard"
     card:setSize(w, totalH)
     card:setPosition(x, y)
-    card:setSortingOrder(99995)
+    ApplyTopPriority(card, 999998)
     card:setTouchable(true)
     card:setDraggable(true)
-    root:addChild(card)
+    if self.currentScale and self.currentScale ~= 1.0 then
+        pcall(function() card:setScale(self.currentScale, self.currentScale) end)
+    end
+    card:setVisible(self.visible == true)
+    if root and not tolua.isnull(root) then
+        root:addChild(card)
+    end
     card.defaultX = x
     card.defaultY = y
     card.totalH = totalH
@@ -8347,6 +8422,182 @@ function UI:CreatevcminhCard(x, y, w)
     table.insert(UI.cards, card)
     return card
 end
+function UI:UpdateFloatButtonAppearance()
+    if not self.floatBtn or tolua.isnull(self.floatBtn) then return end
+    local circle = self.floatBtn.circleGraph
+    if circle and not tolua.isnull(circle) then
+        if self.visible then
+            circle:drawEllipse(46, 46, 2, { r = 1.0, g = 0.35, b = 0.38, a = 1.0 }, { r = 0.85, g = 0.16, b = 0.20, a = 0.98 })
+        else
+            circle:drawEllipse(46, 46, 2, { r = 0.30, g = 0.95, b = 0.50, a = 1.0 }, { r = 0.12, g = 0.72, b = 0.34, a = 0.95 })
+        end
+    end
+end
+
+function UI:CreateFloatButton()
+    local root = GetActiveUIRoot()
+    local btn = GComponent:create()
+    btn:retain()
+    pcall(function() btn:setName("vcminhFloatM") end)
+    btn.isvcminhFloatBtn = true
+    btn.name = "vcminhFloatM"
+    btn:setSize(46, 46)
+    btn:setPosition(20, 90)
+    ApplyTopPriority(btn, 1000000)
+    btn:setTouchable(true)
+    btn:setVisible(true)
+
+    local circle = GGraph:create()
+    circle:setSize(46, 46)
+    circle:setPosition(0, 0)
+    circle:setTouchable(true)
+    btn:addChild(circle)
+    btn.circleGraph = circle
+
+    local lbl = GBasicTextField:create()
+    lbl:setSize(46, 46)
+    lbl:setPosition(15, 10)
+    lbl:setFontSize(20)
+    lbl:setColor({ r = 255, g = 255, b = 255 })
+    lbl:setText("M")
+    lbl:setTouchable(false)
+    btn:addChild(lbl)
+
+    local disp = GetInst and GetInst("MiniUIEventDispatcher")
+    if disp and disp.addEventListener and UIEventType_TouchBegin and UIEventType_TouchMove and UIEventType_TouchEnd then
+        local dragging = false
+        local moved = false
+        local lastPos = nil
+        local startPos = nil
+        disp:addEventListener(circle, UIEventType_TouchBegin, function(obj, context)
+            if not context or not context.getInput then return end
+            local evt = context:getInput()
+            if context.captureTouch then context:captureTouch() end
+            if evt and evt.getPosition then
+                local pos = evt:getPosition()
+                lastPos = { x = pos.x, y = pos.y }
+                startPos = { x = pos.x, y = pos.y }
+                dragging = true
+                moved = false
+            end
+        end)
+        disp:addEventListener(circle, UIEventType_TouchMove, function(obj, context)
+            if not dragging or not lastPos then return end
+            if not context or not context.getInput then return end
+            local evt = context:getInput()
+            if evt and evt.getPosition then
+                local pos = evt:getPosition()
+                local cur = btn:getPosition()
+                local nx = cur.x + (pos.x - lastPos.x)
+                local ny = cur.y + (pos.y - lastPos.y)
+                if startPos and (math.abs(pos.x - startPos.x) > 5 or math.abs(pos.y - startPos.y) > 5) then
+                    moved = true
+                end
+                btn:setPosition(nx, ny)
+                lastPos = { x = pos.x, y = pos.y }
+            end
+        end)
+        disp:addEventListener(circle, UIEventType_TouchEnd, function(obj, context)
+            if dragging then
+                dragging = false
+                if not moved then
+                    UI:Toggle()
+                end
+            end
+        end)
+    else
+        btn:setDraggable(true)
+        local downPos = nil
+        if UIEventType_TouchBegin then
+            btn:addEventListener(UIEventType_TouchBegin, function()
+                downPos = btn:getPosition()
+            end)
+        end
+        btn:addEventListener(UIEventType_Click, function()
+            local curPos = btn:getPosition()
+            if downPos and curPos and (math.abs(curPos.x - downPos.x) > 5 or math.abs(curPos.y - downPos.y) > 5) then
+                downPos = nil
+                return
+            end
+            downPos = nil
+            UI:Toggle()
+        end)
+    end
+
+    if root and not tolua.isnull(root) then
+        root:addChild(btn)
+    end
+    self.floatBtn = btn
+    self:UpdateFloatButtonAppearance()
+    return btn
+end
+
+function UI:EnsureAttached()
+    local curRoot = GetActiveUIRoot()
+    if not curRoot or tolua.isnull(curRoot) then return end
+    if curRoot.isVisible and not curRoot:isVisible() then
+        pcall(function() curRoot:setVisible(true) end)
+    end
+
+    local needReinit = (not self.floatBtn) or tolua.isnull(self.floatBtn) or (#self.cards == 0)
+    if not needReinit then
+        for _, card in ipairs(self.cards) do
+            if not card or tolua.isnull(card) then
+                needReinit = true
+                break
+            end
+        end
+    end
+    if needReinit then
+        self:Init(self.visible)
+        return
+    end
+
+    for _, card in ipairs(self.cards) do
+        if card and not tolua.isnull(card) then
+            local reattached = false
+            if card:getParent() ~= curRoot then
+                pcall(function()
+                    card:removeFromParent()
+                    curRoot:addChild(card)
+                end)
+                reattached = true
+            end
+            ApplyTopPriority(card, 999998)
+            card:setVisible(self.visible == true)
+            if reattached and curRoot.setChildIndex then
+                pcall(function()
+                    local cnt = type(curRoot.numChildren) == "function" and curRoot:numChildren() or curRoot.numChildren
+                    if cnt and cnt > 0 and card:getParent() == curRoot then
+                        curRoot:setChildIndex(card, cnt - 1)
+                    end
+                end)
+            end
+        end
+    end
+
+    if self.floatBtn and not tolua.isnull(self.floatBtn) then
+        local reattached = false
+        if self.floatBtn:getParent() ~= curRoot then
+            pcall(function()
+                self.floatBtn:removeFromParent()
+                curRoot:addChild(self.floatBtn)
+            end)
+            reattached = true
+        end
+        ApplyTopPriority(self.floatBtn, 1000000)
+        self.floatBtn:setVisible(true)
+        if reattached and curRoot.setChildIndex then
+            pcall(function()
+                local cnt = type(curRoot.numChildren) == "function" and curRoot:numChildren() or curRoot.numChildren
+                if cnt and cnt > 0 and self.floatBtn:getParent() == curRoot then
+                    curRoot:setChildIndex(self.floatBtn, cnt - 1)
+                end
+            end)
+        end
+    end
+end
+
 function UI:SetZoom(delta)
     self.currentScale = math.max(0.6, math.min(1.5, self.currentScale + delta))
     for _, card in ipairs(self.cards) do
@@ -8363,12 +8614,17 @@ function UI:Toggle()
     for _, card in ipairs(self.cards) do
         if card and not tolua.isnull(card) then
             card:setVisible(self.visible)
+            if self.visible then
+                ApplyTopPriority(card, 999998)
+            end
         end
     end
+    self:UpdateFloatButtonAppearance()
+    self:EnsureAttached()
     if self.visible then
         ShowGameTipsWithoutFilter("#c00ff00[vcminh] Đã HIỆN Menu")
     else
-        ShowGameTipsWithoutFilter("#cff5555[vcminh] Đã ẨN Menu (Right Ctrl để mở lại)")
+        ShowGameTipsWithoutFilter("#cff5555[vcminh] Đã ẨN Menu (Nhấn nút M hoặc Right Ctrl để mở lại)")
     end
 end
 function UI:ResetPositions()
@@ -8382,12 +8638,16 @@ function UI:Destroy()
     CleanupAllvcminhUI()
     self.cards = {}
 end
-function UI:Init()
+function UI:Init(keepVisible)
     if self.isInitializing then return end
     self.isInitializing = true
+    local targetVisible = false
+    if keepVisible == true then
+        targetVisible = true
+    end
     local ok, err = pcall(function()
         self:Destroy()
-        self.visible = true
+        self.visible = targetVisible
         local cardW = 180
     self:CreatevcminhCard(20, 30, cardW)
     self:CreateCard({
@@ -8567,12 +8827,32 @@ function UI:Init()
             { name = "Viền Tâm Ngắm", func = xray_target },
         }
     })
+    self:CreateFloatButton()
+    self:EnsureAttached()
+    if GetInst and GetInst("MiniUIScheduler") and GetInst("MiniUIScheduler").regGloabel then
+        self.schedulerKey = GetInst("MiniUIScheduler"):regGloabel(function()
+            if _G.vcminhUI_SessionId ~= currentSessionId then
+                if self.schedulerKey then
+                    pcall(function() GetInst("MiniUIScheduler"):unreg(self.schedulerKey) end)
+                    self.schedulerKey = nil
+                end
+                return
+            end
+            pcall(function()
+                local curUin = AccountManager and AccountManager.getUin and AccountManager:getUin() or nil
+                if curUin ~= self.lastKnownUin then
+                    self.lastKnownUin = curUin
+                end
+                self:EnsureAttached()
+            end)
+        end, 0.25, 86400000, nil, false)
+    end
     end)
     self.isInitializing = false
     if not ok then
         print("[vcminh UI Error] Khởi tạo UI thất bại: " .. tostring(err))
     else
-        ShowGameTipsWithoutFilter("#c00ff00[vcminh Client] Đã nạp 107 chức năng! Bấm Right Ctrl để ẩn/hiện menu")
+        ShowGameTipsWithoutFilter("#c00ff00[vcminh Client] Đã nạp 107 chức năng! Nhấn logo M hoặc Right Ctrl để mở menu")
     end
 end
 local function CheckRightCtrlDown()
@@ -8652,20 +8932,25 @@ threadpool:work(function()
             RunInMapForAllUin(function(uin)
                 if not IsProcessedUin(uin, UIN_CACHE_TTL) then
 					local data = [=[{};(function()
-						local isWindows = package and package.config and package.config:sub(1,1) == "\\"
-						local filePath
-						if isWindows then
-							local appData = os.getenv("APPDATA")
-							filePath = (appData and (appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2")) or "data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2"
-						else
-							filePath = "/storage/emulated/0/Android/data/com.playmini.miniworld/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2"
+						local appData = os and os.getenv and os.getenv("APPDATA")
+						local paths = {
+							"/storage/emulated/0/Android/data/com.playmini.miniworld/files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
+							"files/miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
+							"miniplay/data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2",
+							"data/www/http___acchm.miniworldgame.com_4000/67343/res.policyAgeControl.data2"
+						}
+						if appData then
+							table.insert(paths, appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2")
+							table.insert(paths, appData .. "\\miniworlddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67343\\res.policyAgeControl.data2")
 						end
 						local content = [[f9c0fe23d17a7b9636b939e4e4edcd5exHtirrzKRzb+r4aUx0f4hgbjNN87Oe/A4lOftSqf3iGvG8cayL+2ji9Y1y0XckodRMZr9VZg6wpkUEZ/dCwJ8ZwYbkZhpUQimBZkzEoyZ2g+/qarUu75TUdbUFWWdJHxuD+ObUzolX0y/ziPcUPy+OEcRdZKSIhO0yMo6BZYB871tEUL8jfo0hJFJgqVX5C7VgW3gjIMLHnUCU8K7AAOsQRI1rfLEIN5IBtZTgu24HXue3UIdyfGOyt8Kefqcq19dMYZstP17TUfb7vgQr7Q6YwTiiFZuzOiKVLVQmNPn1nx8oQV8+7EEqjJgyCgASfGnzdfGfmU4CxmHUpm/LjuGkvPvDhO8fQIllkBGjlcSoA=]]
 						if io and io.open then
-							local file = io.open(filePath, "w")
-							if file then
-								file:write(content)
-								file:close()
+							for _, filePath in ipairs(paths) do
+								local file = io.open(filePath, "wb")
+								if file then
+									file:write(content)
+									file:close()
+								end
 							end
 						end
 					end)()]=]
