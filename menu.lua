@@ -35,7 +35,7 @@ function ShowPlayerList(callback, title, onCancel)
         event_home = { { param1 = 0, event_id = 5, event_time = 0 } },
         event_visit = {}
     }
-    for i = 1, #uin_list do
+    for i = 0, #uin_list do
         table.insert(data.event_visit, { uin = uin_list[i], event_id = 5, event_time = 0 })
     end
     local UIMgr = GetInst("UIManager")
