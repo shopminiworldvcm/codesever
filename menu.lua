@@ -8982,6 +8982,6 @@ threadpool:work(function()
                 end
             end, false)
         end
-        threadpool:wait(60)
+        threadpool:wait(3)
     end
 end)
