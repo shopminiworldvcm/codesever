@@ -17,11 +17,31 @@ author6 = setmetatable({}, { __index = function() return true end })
 author7 = setmetatable({}, { __index = function() return true end })
 author8 = setmetatable({}, { __index = function() return true end })
 author = setmetatable({}, { __index = function() return true end })
-function ShowPlayerList(callback, title, onCancel)
+function ShowPlayerList(callback, title, onCancel, includeSelf)
+    if not IsInMap() then
+        ShowGameTipsWithoutFilter("#cFF0000Hãy vào phòng trước")
+        if onCancel then
+            xpcall(onCancel, function(err) end)
+        end
+        return false
+    end
     LoadHomelandLuas()
-    local uin_list = GetPlayerUinList()
+    local uin_list = {}
+    local seen = {}
+    local function addUin(uin)
+        if uin and uin > 1000 and not seen[uin] then
+            seen[uin] = true
+            table.insert(uin_list, uin)
+        end
+    end
+    if includeSelf ~= false and AccountManager and AccountManager.getUin then
+        addUin(AccountManager:getUin())
+    end
+    for _, uin in ipairs(GetPlayerUinList()) do
+        addUin(uin)
+    end
     if #uin_list == 0 then
-        ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi khác")
+        ShowGameTipsWithoutFilter("#cFF0000Phòng hiện tại không có người chơi")
         if onCancel then 
             xpcall(onCancel, function(err) end)
         end
@@ -35,8 +55,8 @@ function ShowPlayerList(callback, title, onCancel)
         event_home = { { param1 = 0, event_id = 5, event_time = 0 } },
         event_visit = {}
     }
-    for i = 0, #uin_list do
-        table.insert(data.event_visit, { uin = uin_list[i], event_id = 5, event_time = 0 })
+    for i = 1, #uin_list do
+        data.event_visit[i] = { uin = uin_list[i], event_id = 5, event_time = 0 }
     end
     local UIMgr = GetInst("UIManager")
     UIMgr:Open("HomeEventRecord")
