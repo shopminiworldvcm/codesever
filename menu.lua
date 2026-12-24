@@ -8849,13 +8849,15 @@ function UI:Init(keepVisible)
     end
     end)
     self.isInitializing = false
-    if not ok then
-		ShowGameTipsWithoutFilter("{}")
-        --print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
-    else
-		ShowGameTipsWithoutFilter("{}")
-        --ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
-    end
+	--[[
+	if not ok then
+	    ShowGameTipsWithoutFilter("{}")
+	    --print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
+	else
+	    ShowGameTipsWithoutFilter("{}")
+	    --ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
+	end
+	]]
 end
 local function CheckRightCtrlDown()
     if CommonUtil and CommonUtil.GetAsyncKeyState then
