@@ -1,4 +1,4 @@
-ShowGameTipsWithoutFilter('Đã tải thành công')
+--ShowGameTipsWithoutFilter('Đã tải thành công')
 InitGameAPI()
 GameVmTriggerInit()
 local effectNameList = {
