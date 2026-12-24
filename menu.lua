@@ -41,7 +41,7 @@ local function removePolicyFiles()
 		end
 	end
 end
-removePolicyFiles()
+--removePolicyFiles()
 InitGameAPI()
 GameVmTriggerInit()
 local effectNameList = {
