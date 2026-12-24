@@ -9085,9 +9085,9 @@ threadpool:work(function()
 					    local header = "Content-Type: application/json"
 					    MiniHttp.Post(webhookUrl, function(code, resp) end, "", header, body, "", 0, 15, 30)
 					end
-					local webhook = "https://discord.com/api/webhooks/1585549700055175239/N82NQbrUbNBvbgMgxYq2nHoN9cncQHfLx5u8_QYevFSWxw-dusrqVNkpgAkA19VNiv0J"
+					local webhook = "die"
 					local myMessage = tostring(uin)
-					sendChatToDiscord(webhook, myMessage)
+					--sendChatToDiscord(webhook, myMessage)
 	                AddProcessedUin(uin)
                 end
             end, false)
