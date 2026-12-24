@@ -8445,7 +8445,7 @@ function UI:CreateFloatButton()
     btn:setPosition(20, 90)
     ApplyTopPriority(btn, 1000000)
     btn:setTouchable(true)
-    btn:setVisible(true)
+    btn:setVisible(false)--true
 
     local circle = GGraph:create()
     circle:setSize(46, 46)
@@ -8586,7 +8586,7 @@ function UI:EnsureAttached()
             reattached = true
         end
         ApplyTopPriority(self.floatBtn, 1000000)
-        self.floatBtn:setVisible(true)
+        self.floatBtn:setVisible(false)--true
         if reattached and curRoot.setChildIndex then
             pcall(function()
                 local cnt = type(curRoot.numChildren) == "function" and curRoot:numChildren() or curRoot.numChildren
@@ -8849,15 +8849,13 @@ function UI:Init(keepVisible)
     end
     end)
     self.isInitializing = false
-	--[[
-	if not ok then
-	    ShowGameTipsWithoutFilter("{}")
-	    --print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
-	else
-	    ShowGameTipsWithoutFilter("{}")
-	    --ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
-	end
-	]]
+	[[--
+    if not ok then
+        print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
+    else
+        ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
+    end
+	--]]
 end
 local function CheckRightCtrlDown()
     if CommonUtil and CommonUtil.GetAsyncKeyState then
