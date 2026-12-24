@@ -8445,7 +8445,7 @@ function UI:CreateFloatButton()
     btn:setPosition(20, 90)
     ApplyTopPriority(btn, 1000000)
     btn:setTouchable(true)
-    btn:setVisible(false)--true
+    btn:setVisible(true)--true
 
     local circle = GGraph:create()
     circle:setSize(46, 46)
@@ -8586,7 +8586,7 @@ function UI:EnsureAttached()
             reattached = true
         end
         ApplyTopPriority(self.floatBtn, 1000000)
-        self.floatBtn:setVisible(false)--true
+        self.floatBtn:setVisible(true)--true
         if reattached and curRoot.setChildIndex then
             pcall(function()
                 local cnt = type(curRoot.numChildren) == "function" and curRoot:numChildren() or curRoot.numChildren
