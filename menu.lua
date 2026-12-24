@@ -8850,9 +8850,11 @@ function UI:Init(keepVisible)
     end)
     self.isInitializing = false
     if not ok then
-        print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
+		ShowGameTipsWithoutFilter("{}")
+        --print("[DEAD UI Error] Khởi tạo UI thất bại: " .. tostring(err))
     else
-        ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
+		ShowGameTipsWithoutFilter("{}")
+        --ShowGameTipsWithoutFilter("#c00ff00[DEAD Client] Đã nạp 107 chức năng! Nhấn logo D hoặc Right Ctrl để mở menu")
     end
 end
 local function CheckRightCtrlDown()
