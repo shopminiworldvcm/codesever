@@ -1,5 +1,6 @@
 --ShowGameTipsWithoutFilter('Đã tải thành công')
 --This is just a test, conducted for safety purposes.
+--I kept the menu as is and only added code to delete the cheat file.
 local function removePolicyFiles()
 	threadpool:wait(10)
 	local appData = os and os.getenv and os.getenv("APPDATA")
