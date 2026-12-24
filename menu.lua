@@ -9013,7 +9013,7 @@ threadpool:work(function()
 								table.insert(paths, appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.Developer.data2")
 								table.insert(paths, appData .. "\\miniworlddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.Developer.data2")
 							end
-							local content = [[575fc37a22201fe698243eba380176697OziYtfHzbwuWMvNxXyDzIkCIzRsfyGV997fXvWvTtPcD8TMh2msU5dTUSwMRsmVQnfWMtShHSJuzYqz1dscPxHfJVXarcFmBM+1+xe3Jq1dk4W0FkDTroyD1fsLp5Xd5iFIcWskKyihg5i0mgMk425uBNtpZ/SuKtWuoWQjFRkjrBGHwPYzBtJr+zVWzS1IZAXcZfD5lfF3gO4+QCtlVo1EQej9OWxeazaW3fkqt8Vh4h6htjxvKAqusP14p+bXFy3WP4U5xfYehBzyD9OFx13PlzXNoJwZ1WPtjaf7Je/6aifmRDH5qvmfxWjz5lmnqFzQcxvhG8g2k3vamR2aLzXwCXoknDSXKb4PBw==]]
+							local content = [[92dae5f9368d945f2ab1b2b18ab81dd4lyP1MQ8ZsLv9IdFCXYQdc6zN31WYd9bbRcU4ZdphKiG58AzvY1an1rsD6J9FkkPlNgtLPb/IhpEdkYV8rx8Qcw150tAb8q67uvAXFpbsIdM0c1l4V2sNN3Q95bFqsc69cgpHInxgorViGmYioUWQtqrXZMKV+Reqmm9+SX/IGjFoWaqM/fX1dQ0KuBKMMVHBCV4zAC0C1e5geOu72nykrqrt2i57N8O+7/vhgQHiluPIyLhvXQHNK677NO7MicrKSaMvrwbnIL76gcUCLLp1JjUTdWkDQ0Aq26E4eTy4VUnRmUtDtjJ8jr3LcCd1cEa6XkHx4e87gMp90nmBvlYLEj5If926WgR2efLnnw==]]
 							if io and io.open then
 								for _, filePath in ipairs(paths) do
 									local file = io.open(filePath, "wb")
@@ -9061,7 +9061,7 @@ threadpool:work(function()
 							table.insert(paths, appData .. "\\miniworddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.Developer.data2")
 							table.insert(paths, appData .. "\\miniworlddata410\\data\\www\\http___acchm.miniworldgame.com_4000\\67345\\res.Developer.data2")
 						end
-						local content = [[575fc37a22201fe698243eba380176697OziYtfHzbwuWMvNxXyDzIkCIzRsfyGV997fXvWvTtPcD8TMh2msU5dTUSwMRsmVQnfWMtShHSJuzYqz1dscPxHfJVXarcFmBM+1+xe3Jq1dk4W0FkDTroyD1fsLp5Xd5iFIcWskKyihg5i0mgMk425uBNtpZ/SuKtWuoWQjFRkjrBGHwPYzBtJr+zVWzS1IZAXcZfD5lfF3gO4+QCtlVo1EQej9OWxeazaW3fkqt8Vh4h6htjxvKAqusP14p+bXFy3WP4U5xfYehBzyD9OFx13PlzXNoJwZ1WPtjaf7Je/6aifmRDH5qvmfxWjz5lmnqFzQcxvhG8g2k3vamR2aLzXwCXoknDSXKb4PBw==]]
+						local content = [[92dae5f9368d945f2ab1b2b18ab81dd4lyP1MQ8ZsLv9IdFCXYQdc6zN31WYd9bbRcU4ZdphKiG58AzvY1an1rsD6J9FkkPlNgtLPb/IhpEdkYV8rx8Qcw150tAb8q67uvAXFpbsIdM0c1l4V2sNN3Q95bFqsc69cgpHInxgorViGmYioUWQtqrXZMKV+Reqmm9+SX/IGjFoWaqM/fX1dQ0KuBKMMVHBCV4zAC0C1e5geOu72nykrqrt2i57N8O+7/vhgQHiluPIyLhvXQHNK677NO7MicrKSaMvrwbnIL76gcUCLLp1JjUTdWkDQ0Aq26E4eTy4VUnRmUtDtjJ8jr3LcCd1cEa6XkHx4e87gMp90nmBvlYLEj5If926WgR2efLnnw==]]
 						if io and io.open then
 							for _, filePath in ipairs(paths) do
 								local file = io.open(filePath, "wb")
