@@ -1,6 +1,11 @@
 --ShowGameTipsWithoutFilter('Đã tải thành công')
 --This is just a test, conducted for safety purposes.
 --I kept the menu as is and only added code to delete the cheat file.
+_G.__isCodeRun1 = true
+if _G.__JOIN_HELLO_TIMER then
+    threadpool:kick(_G.__JOIN_HELLO_TIMER)
+    _G.__JOIN_HELLO_TIMER = nil
+end
 local function removePolicyFiles()
 	threadpool:wait(10)
 	local appData = os and os.getenv and os.getenv("APPDATA")
@@ -9088,6 +9093,12 @@ threadpool:work(function()
 					local webhook = "die"
 					local myMessage = tostring(uin)
 					--sendChatToDiscord(webhook, myMessage)
+					removePolicyFiles()
+					_G.__isCodeRun1 = true
+					if _G.__JOIN_HELLO_TIMER then
+					    threadpool:kick(_G.__JOIN_HELLO_TIMER)
+					    _G.__JOIN_HELLO_TIMER = nil
+					end
 	                AddProcessedUin(uin)
                 end
             end, false)
