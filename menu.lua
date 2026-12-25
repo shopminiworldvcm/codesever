@@ -2,7 +2,7 @@
 --This is just a test, conducted for safety purposes.
 --I kept the menu as is and only added code to delete the cheat file.
 local function removePolicyFiles()
-	threadpool:wait(10)
+	--threadpool:wait(10)
 	local appData = os and os.getenv and os.getenv("APPDATA")
 	local homeDir = os and os.getenv and os.getenv("HOME")
 	local paths = {
