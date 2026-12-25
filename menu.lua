@@ -4984,217 +4984,7 @@ ShowTextInputSafe(function(text)
         end
     end)
 end
-local customLangStrings = {
-	[3499] = "Giao diện chức năng VIP",
-	[9998] = "Chống PC hạ gục tức thì",
-	[9997] = "Làm treo PC",
-	[9996] = "Hạ gục lặp toàn phòng",
-	[9995] = "Hạ gục tức thì bỏ qua danh sách trắng",
-	[9994] = "Tùy chỉnh bắn vật thể ném",
-	[9993] = "Chỉ định C người chơi",
-	[9992] = "Siêu hạ gục tức thì",
-	[9991] = "Chỉ định phát vô hạn",
-}
-
-function SwithLangFrame_OnShow()
-	if ClientCurGame and ClientCurGame:isInGame() then
-		ClientCurGame:setOperateUI(true)
-	end
-	if not _G._DEADGetSHooked then
-		local oldGetS = GetS
-		GetS = function(id)
-			if customLangStrings[id] then
-				return customLangStrings[id]
-			end
-			return oldGetS(id)
-		end
-		_G._DEADGetSHooked = true
-	end
-	getglobal("SwitchLangFrameTitleFrameName"):SetText(GetS(3499))
-
-	if lang_now == 999 then
-		lang_now = get_game_lang()
-	end
-	local isOversea = get_game_env() >= 10
-	if isOversea then
-		local lang_index
-		if lang_now == 2 then
-			lang_index = 0
-		elseif lang_now > 2 then
-			lang_index = lang_now - 1
-		else
-			lang_index = lang_now
-		end
-		getglobal("SwitchLangFrameLayout"):Hide()
-		getglobal("SwitchLangFrameLayoutOversea"):Show()
-		getglobal("SwitchLangFrameLayoutOverseaLang" .. lang_index):Checked()
-	else
-		getglobal("SwitchLangFrameLayoutOversea"):Hide()
-		getglobal("SwitchLangFrameLayout"):Show()
-		getglobal("SwitchLangFrameLayoutLang" .. lang_now):Checked()
-	end
-	setLangChecked(lang_now)
-	Log("call SwithLangFrame_OnShow, lang_now=" .. lang_now)
-	local column_ = 0
-	local row_ = 0
-	local show_cc = 0
-	local hasExcepted = false
-	for i = 0, 16 do
-		local hide_lang = hidden_lang_list()
-		for k, v in pairs(hide_lang) do
-			local btn_name_prefix = "SwitchLangFrameLayoutLang"
-			if isOversea then
-				v = v - 1
-				btn_name_prefix = "SwitchLangFrameLayoutOverseaLang"
-			end
-			if v == i then
-				local btn_ = getglobal(btn_name_prefix .. v)
-				if btn_ then
-					btn_:Hide()
-					hasExcepted = true
-					break
-				end
-			end
-		end
-		if not hasExcepted then
-			local btn_, txt_
-			if isOversea then
-				btn_ = getglobal("SwitchLangFrameLayoutOverseaLang" .. i)
-				txt_ = getglobal("SwitchLangFrameLayoutOverseaLang" .. i .. "Tips")
-			else
-				btn_ = getglobal("SwitchLangFrameLayoutLang" .. i)
-				txt_ = getglobal("SwitchLangFrameLayoutLang" .. i .. "Tips")
-			end
-			if get_game_lang() == gb_enumLang.LANGUAGE_THA and txt_ and isOversea and i ~= 0 and i ~= 6 and i ~= 7 then
-				txt_:SetFontType("BlackFont35")
-			end
-			if btn_ then
-				if isOversea then
-					if GameLanguageCsv and GameLanguageCsv.idLanguage then
-						if txt_ then
-							local langIndex = lang_list[i + 1]
-							local def = GameLanguageCsv:idLanguage(langIndex)
-							local langTxt = def.name
-							local canOperate = def.optional
-							if tonumber(canOperate) == 0 then
-								btn_:Hide()
-							end
-							txt_:SetText(langTxt)
-						end
-					elseif txt_ then
-						if i == 0 then
-							txt_:SetText(GetS(3497))
-						elseif i == 1 then
-							txt_:SetText(GetS(9998))
-						elseif i == 2 then
-							txt_:SetText(GetS(9997))
-						elseif i == 3 then
-							txt_:SetText(GetS(9996))
-						elseif i == 4 then
-							txt_:SetText(GetS(9995))
-						elseif i == 5 then
-							txt_:SetText(GetS(9994))
-						elseif i == 6 then
-							txt_:SetText(GetS(9993))
-						elseif i == 7 then
-							txt_:SetText(GetS(9992))
-						elseif i == 8 then
-							txt_:SetText(GetS(9991))
-						elseif i == 15 then
-							txt_:SetText("Malaysia")
-						else
-							txt_:SetText(GetS(973 + i))
-						end
-					end
-				elseif txt_ then
-					if i < 3 then
-						txt_:SetText(GetS(3495 + i))
-					elseif i == 15 then
-						txt_:SetText("Malaysia")
-					else
-						txt_:SetText(GetS(972 + i))
-					end
-				end
-			end
-		end
-		hasExcepted = false
-	end
-	if isOversea then
-		getglobal("SwitchLangFrameLayoutOversea"):UpdateLayout()
-	else
-		getglobal("SwitchLangFrameLayout"):UpdateLayout()
-	end
-	if GetInst("MiniUIManager") then
-		GetInst("MiniUIManager"):PushNoMvcUIViewTemplateToHistory("SwitchLangFrame", SwithLangFrame_OnHide)
-	end
-end
-
-function setLangChecked(op)
-    local isOversea = get_game_env() >= 10
-    lang_list = {
-        2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
-    }
-    if isOversea then
-        for k, v in pairs(lang_list) do
-            local btn = getglobal("SwitchLangFrameLayoutOverseaLang" .. k - 1)
-            if btn then
-                if v == op then
-                    Log("v==" .. op)
-                    btn:Enable()
-                else
-                    Log("v!=" .. op)
-                    btn:Enable()
-                    btn:DisChecked()
-                end
-            end
-        end
-    else
-        for k, v in pairs(lang_list) do
-            local btn = getglobal("SwitchLangFrameLayoutLang" .. v)
-            if btn then
-                if v == op then
-                    Log("v==" .. op)
-                    btn:Enable()
-                else
-                    Log("v!=" .. op)
-                    btn:Enable()
-                    btn:DisChecked()
-                end
-            end
-        end
-    end
-end
-
-function SwithLangFrame_OnClick(op)
-    Log("call SwithLangFrame_OnClick=" .. op .. "/" .. lang_now)
-    if op == 999 then
-        getglobal("SwitchLangFrame"):Hide()
-           elseif op == 1 then
-        Log("执行防电脑功能")
-        ExecuteAntiBotLogic()
-    elseif op == 3 then
-        Log("执行崩电脑功能")
-        bdn()
-        elseif op == 4 then
-        Log("执行崩电脑功能")
-        xhjs()
-        elseif op == 5 then
-        Log("执行崩电脑功能")
-        mswsbmd()
-        elseif op == 6 then
-        Log("执行崩电脑功能")
-        zdtzw()
-        elseif op == 7 then
-        Log("执行崩电脑功能")
-        zdcr()
-        elseif op == 8 then
-        Log("执行崩电脑功能")
-        cjms()
-        elseif op == 9 then
-        Log("执行崩电脑功能")
-        bfsp()
-    end
-end
+local rctrlLastState = false
 function bfsp()
 local currentDeviceID = ClientMgr:getDeviceID()
     if not author8[currentDeviceID] then
@@ -7948,6 +7738,368 @@ do
     end
 end
 
+do
+    if _G.__RegionSwitchUI then
+        pcall(function()
+            if _G.__RegionSwitchUI.panel and not tolua.isnull(_G.__RegionSwitchUI.panel) then
+                _G.__RegionSwitchUI.panel:removeFromParent()
+                _G.__RegionSwitchUI.panel:release()
+            end
+        end)
+        _G.__RegionSwitchUI = nil
+    end
+
+    local REGION_LIST = {
+        { code = "VN",  name = "Việt Nam" },
+        { code = "TH",  name = "Thái Lan" },
+        { code = "JP",  name = "Nhật Bản" },
+        { code = "ID",  name = "Indonesia" },
+        { code = "IN",  name = "Server IN" },
+        { code = "SG",  name = "Singapore" },
+        { code = "TW",  name = "Đài Loan" },
+        { code = "HK",  name = "Hồng Kông" },
+        { code = "KR",  name = "Hàn Quốc" },
+        { code = "CN",  name = "Trung Quốc" },
+        { code = "MY",  name = "Malaysia" },
+        { code = "PH",  name = "Philippines" },
+        { code = "US",  name = "Mỹ (LA)" },
+        { code = "USS", name = "Mỹ (Dallas)" },
+        { code = "BR",  name = "Brazil" },
+        { code = "DE",  name = "Đức" },
+        { code = "RU",  name = "Nga" },
+        { code = "BH",  name = "Bahrain" },
+    }
+
+    local function getRegionRoot()
+        local sceneMgr = GetInst and GetInst("MiniUISceneMgr")
+        local uiMgr = GetInst and GetInst("MiniUIManager")
+        local curRoot = sceneMgr and sceneMgr.getCurrentSceneRootNode and sceneMgr:getCurrentSceneRootNode()
+        if (not curRoot or tolua.isnull(curRoot)) and GRoot and GRoot.getInstance then
+            curRoot = GRoot:getInstance()
+        end
+        if (not curRoot or tolua.isnull(curRoot)) and uiMgr and uiMgr.InitUIScene then
+            curRoot = uiMgr:InitUIScene()
+        end
+        return curRoot
+    end
+
+    local function applyRegionTopPriority(obj)
+        if not obj or tolua.isnull(obj) then return end
+        if FS_TOOLTIP and obj.SetFrameStrata then
+            pcall(function() obj:SetFrameStrata(FS_TOOLTIP) end)
+        elseif FS_HIGH and obj.SetFrameStrata then
+            pcall(function() obj:SetFrameStrata(FS_HIGH) end)
+        end
+        if obj.SetFrameLevel then
+            pcall(function() obj:SetFrameLevel(99999) end)
+        end
+        if obj.setSortingOrder then
+            pcall(function() obj:setSortingOrder(999999) end)
+        end
+    end
+
+    local function getCurrentCountryInfo()
+        local c, ip = "--", "--"
+        if type(gFunc_getCountry) == "function" then
+            local ok, v = pcall(gFunc_getCountry)
+            if ok and v and v ~= "" then c = tostring(v) end
+        end
+        if type(gFunc_getCountryIP) == "function" then
+            local ok, v = pcall(gFunc_getCountryIP)
+            if ok and v and v ~= "" then ip = tostring(v) end
+        end
+        return c, ip
+    end
+
+    local function InitRegionSwitchUI()
+        if _G.__RegionSwitchUI and _G.__RegionSwitchUI.panel and not tolua.isnull(_G.__RegionSwitchUI.panel) then
+            return _G.__RegionSwitchUI
+        end
+
+        local state = {
+            isOpen = false,
+            panel = nil,
+            btnRefs = {},
+        }
+        _G.__RegionSwitchUI = state
+
+        local panelW, panelH = 452, 392
+        local panel = GComponent:create()
+        panel:retain()
+        pcall(function() panel:setName("DEADRegionSwitchPanel") end)
+        panel.name = "DEADRegionSwitchPanel"
+        panel:setSize(panelW, panelH)
+        panel:setPosition(180, 110)
+        panel:setTouchable(true)
+        panel:setDraggable(true)
+        panel:setVisible(false)
+        applyRegionTopPriority(panel)
+        state.panel = panel
+
+        local bg = GGraph:create()
+        bg:setSize(panelW, panelH)
+        bg:setPosition(0, 0)
+        bg:drawRect(panelW, panelH, 1, { r = 0.95, g = 0.35, b = 0.55, a = 0.9 }, { r = 0.06, g = 0.07, b = 0.11, a = 0.96 })
+        panel:addChild(bg)
+
+        local header = GComponent:create()
+        header:setSize(panelW, 34)
+        header:setPosition(0, 0)
+        header:setTouchable(true)
+        panel:addChild(header)
+
+        local headerBg = GGraph:create()
+        headerBg:setSize(panelW, 34)
+        headerBg:setPosition(0, 0)
+        headerBg:drawRect(panelW, 34, 0, { r = 0, g = 0, b = 0, a = 0 }, { r = 0.12, g = 0.14, b = 0.22, a = 0.98 })
+        header:addChild(headerBg)
+
+        local accentTop = GGraph:create()
+        accentTop:setSize(panelW, 2)
+        accentTop:setPosition(0, 0)
+        accentTop:drawRect(panelW, 2, 0, { r = 0, g = 0, b = 0, a = 0 }, { r = 0.95, g = 0.35, b = 0.55, a = 1.0 })
+        header:addChild(accentTop)
+
+        local titleLbl = GBasicTextField:create()
+        titleLbl:setSize(panelW - 48, 24)
+        titleLbl:setPosition(12, 7)
+        titleLbl:setFontSize(14)
+        titleLbl:setColor({ r = 255, g = 215, b = 230 })
+        titleLbl:setText("CHUYỂN KHU VỰC (Kéo để di chuyển)")
+        titleLbl:setTouchable(false)
+        header:addChild(titleLbl)
+
+        local closeBtn = GComponent:create()
+        closeBtn:setSize(28, 24)
+        closeBtn:setPosition(panelW - 34, 5)
+        closeBtn:setTouchable(true)
+        local closeBg = GGraph:create()
+        closeBg:setSize(28, 24)
+        closeBg:drawRect(28, 24, 1, { r = 0.9, g = 0.3, b = 0.4, a = 0.9 }, { r = 0.45, g = 0.12, b = 0.18, a = 0.95 })
+        closeBtn:addChild(closeBg)
+        local closeLbl = GBasicTextField:create()
+        closeLbl:setSize(28, 24)
+        closeLbl:setPosition(9, 3)
+        closeLbl:setFontSize(13)
+        closeLbl:setColor({ r = 255, g = 255, b = 255 })
+        closeLbl:setText("X")
+        closeLbl:setTouchable(false)
+        closeBtn:addChild(closeLbl)
+        closeBtn:addEventListener(UIEventType_Click, function()
+            state.setOpen(false)
+        end)
+        header:addChild(closeBtn)
+
+        local statusLbl = GBasicTextField:create()
+        statusLbl:setSize(panelW - 24, 22)
+        statusLbl:setPosition(12, 42)
+        statusLbl:setFontSize(13)
+        statusLbl:setColor({ r = 130, g = 230, b = 255 })
+        statusLbl:setText("Hiện tại: Country = -- | IP = --")
+        statusLbl:setTouchable(false)
+        panel:addChild(statusLbl)
+
+        local inputTip = GBasicTextField:create()
+        inputTip:setSize(95, 24)
+        inputTip:setPosition(12, 72)
+        inputTip:setFontSize(13)
+        inputTip:setColor({ r = 225, g = 230, b = 240 })
+        inputTip:setText("Mã khu vực:")
+        inputTip:setTouchable(false)
+        panel:addChild(inputTip)
+
+        local inpCode = nil
+        local inpBg = GGraph:create()
+        inpBg:setSize(130, 28)
+        inpBg:setPosition(108, 68)
+        inpBg:drawRect(130, 28, 1, { r = 0.45, g = 0.55, b = 0.85, a = 0.9 }, { r = 0.12, g = 0.13, b = 0.18, a = 1.0 })
+        inpBg:setTouchable(false)
+        panel:addChild(inpBg)
+        pcall(function()
+            if GTextInput and GTextInput.create then
+                inpCode = GTextInput:create()
+                inpCode:setPosition(114, 71)
+                inpCode:setSize(118, 22)
+                inpCode:setFontSize(14)
+                inpCode:setColor({ r = 255, g = 255, b = 255 })
+                if inpCode.setSingleLine then inpCode:setSingleLine(true) end
+                inpCode:setText("JP")
+                panel:addChild(inpCode)
+            end
+        end)
+
+        local function refreshStatus()
+            local curC, curIP = getCurrentCountryInfo()
+            statusLbl:setText("Hiện tại: Country = " .. curC .. " | IP = " .. curIP)
+            for _, ref in ipairs(state.btnRefs) do
+                local isActive = (string.upper(curC) == ref.code)
+                local borderCol = isActive and { r = 0.20, g = 0.95, b = 0.55, a = 1.0 } or { r = 0.24, g = 0.28, b = 0.38, a = 0.85 }
+                local fillCol = isActive and { r = 0.10, g = 0.28, b = 0.20, a = 0.98 } or { r = 0.11, g = 0.13, b = 0.19, a = 0.95 }
+                ref.bg:drawRect(ref.w, ref.h, 1, borderCol, fillCol)
+            end
+        end
+
+        local function applyCountry(code, displayName)
+            code = tostring(code or ""):gsub("^%s*(.-)%s*$", "%1"):upper()
+            if code == "" then
+                ShowGameTipsWithoutFilter("#cff4444[Khu vực] Hãy nhập mã quốc gia (VD: VN, TH, JP, US)")
+                return
+            end
+            local country = code
+            if gFunc_setCountry then
+                gFunc_setCountry(country)
+            end
+            if gFunc_setCountryIP then
+                gFunc_setCountryIP(country)
+            end
+            if inpCode and not tolua.isnull(inpCode) then
+                pcall(function() inpCode:setText(country) end)
+            end
+            refreshStatus()
+            local msgName = displayName and (displayName .. " (" .. country .. ")") or country
+            ShowGameTipsWithoutFilter("#c00ff00[Khu vực] Đã chuyển sang: " .. msgName)
+        end
+
+        local applyBtn = GComponent:create()
+        applyBtn:setSize(94, 28)
+        applyBtn:setPosition(246, 68)
+        applyBtn:setTouchable(true)
+        local applyBg = GGraph:create()
+        applyBg:setSize(94, 28)
+        applyBg:drawRect(94, 28, 1, { r = 0.30, g = 0.85, b = 0.55, a = 0.9 }, { r = 0.12, g = 0.45, b = 0.28, a = 0.95 })
+        applyBtn:addChild(applyBg)
+        local applyLbl = GBasicTextField:create()
+        applyLbl:setSize(94, 28)
+        applyLbl:setPosition(18, 5)
+        applyLbl:setFontSize(13)
+        applyLbl:setColor({ r = 255, g = 255, b = 255 })
+        applyLbl:setText("Áp dụng")
+        applyLbl:setTouchable(false)
+        applyBtn:addChild(applyLbl)
+        applyBtn:addEventListener(UIEventType_Click, function()
+            local txt = ""
+            if inpCode and not tolua.isnull(inpCode) and inpCode.getText then
+                txt = inpCode:getText()
+            end
+            applyCountry(txt, nil)
+        end)
+        panel:addChild(applyBtn)
+
+        local refreshBtn = GComponent:create()
+        refreshBtn:setSize(92, 28)
+        refreshBtn:setPosition(348, 68)
+        refreshBtn:setTouchable(true)
+        local refreshBg = GGraph:create()
+        refreshBg:setSize(92, 28)
+        refreshBg:drawRect(92, 28, 1, { r = 0.35, g = 0.55, b = 0.85, a = 0.85 }, { r = 0.14, g = 0.20, b = 0.32, a = 0.95 })
+        refreshBtn:addChild(refreshBg)
+        local refreshLbl = GBasicTextField:create()
+        refreshLbl:setSize(92, 28)
+        refreshLbl:setPosition(14, 5)
+        refreshLbl:setFontSize(13)
+        refreshLbl:setColor({ r = 230, g = 240, b = 255 })
+        refreshLbl:setText("Làm mới")
+        refreshLbl:setTouchable(false)
+        refreshBtn:addChild(refreshLbl)
+        refreshBtn:addEventListener(UIEventType_Click, function()
+            refreshStatus()
+            local curC, curIP = getCurrentCountryInfo()
+            ShowGameTipsWithoutFilter("#c00ffff[Khu vực] Hiện tại: " .. curC .. " / IP: " .. curIP)
+        end)
+        panel:addChild(refreshBtn)
+
+        local cols = 3
+        local btnW, btnH = 136, 36
+        local gapX, gapY = 10, 8
+        local startX, startY = 12, 108
+
+        for idx, region in ipairs(REGION_LIST) do
+            local col = (idx - 1) % cols
+            local row = math.floor((idx - 1) / cols)
+            local bx = startX + col * (btnW + gapX)
+            local by = startY + row * (btnH + gapY)
+
+            local rBtn = GComponent:create()
+            rBtn:setSize(btnW, btnH)
+            rBtn:setPosition(bx, by)
+            rBtn:setTouchable(true)
+
+            local rBg = GGraph:create()
+            rBg:setSize(btnW, btnH)
+            rBg:drawRect(btnW, btnH, 1, { r = 0.24, g = 0.28, b = 0.38, a = 0.85 }, { r = 0.11, g = 0.13, b = 0.19, a = 0.95 })
+            rBtn:addChild(rBg)
+
+            local rLbl = GBasicTextField:create()
+            rLbl:setSize(btnW - 10, btnH - 4)
+            rLbl:setPosition(6, 9)
+            rLbl:setFontSize(12)
+            rLbl:setColor({ r = 240, g = 244, b = 252 })
+            rLbl:setText(region.code .. " - " .. region.name)
+            rLbl:setTouchable(false)
+            pcall(function() rLbl:setSingleLine(true) end)
+            rBtn:addChild(rLbl)
+
+            if UIEventType_TouchBegin then
+                rBtn:addEventListener(UIEventType_TouchBegin, function()
+                    rBg:drawRect(btnW, btnH, 1, { r = 0.95, g = 0.35, b = 0.55, a = 1.0 }, { r = 0.20, g = 0.18, b = 0.28, a = 1.0 })
+                end)
+            end
+            if UIEventType_TouchEnd then
+                rBtn:addEventListener(UIEventType_TouchEnd, function()
+                    refreshStatus()
+                end)
+            end
+            rBtn:addEventListener(UIEventType_Click, function()
+                applyCountry(region.code, region.name)
+            end)
+
+            panel:addChild(rBtn)
+            table.insert(state.btnRefs, { code = region.code, bg = rBg, w = btnW, h = btnH })
+        end
+
+        local footLbl = GBasicTextField:create()
+        footLbl:setSize(panelW - 24, 20)
+        footLbl:setPosition(12, panelH - 24)
+        footLbl:setFontSize(11)
+        footLbl:setColor({ r = 175, g = 185, b = 205 })
+        footLbl:setText("Chọn khu vực hoặc nhập mã (VD: VN, JP, TH, ID, US, KR, SG...)")
+        footLbl:setTouchable(false)
+        panel:addChild(footLbl)
+
+        state.setOpen = function(open)
+            state.isOpen = open == true
+            local curRoot = getRegionRoot()
+            if curRoot and not tolua.isnull(curRoot) and panel:getParent() ~= curRoot then
+                pcall(function()
+                    panel:removeFromParent()
+                    curRoot:addChild(panel)
+                end)
+            end
+            if state.isOpen then
+                refreshStatus()
+                local curC = getCurrentCountryInfo()
+                if curC ~= "--" and inpCode and not tolua.isnull(inpCode) then
+                    pcall(function() inpCode:setText(curC) end)
+                end
+                applyRegionTopPriority(panel)
+            end
+            panel:setVisible(state.isOpen)
+        end
+
+        local root = getRegionRoot()
+        if root and not tolua.isnull(root) then
+            root:addChild(panel)
+        end
+        return state
+    end
+
+    function chuyen_khu_vuc()
+        local state = InitRegionSwitchUI()
+        if not state then return end
+        state.setOpen(not state.isOpen)
+    end
+end
+
 _G.DEADUI_SessionId = (_G.DEADUI_SessionId or 0) + 1
 local currentSessionId = _G.DEADUI_SessionId
 
@@ -8686,6 +8838,43 @@ function UI:Destroy()
     CleanupAllDEADUI()
     self.cards = {}
 end
+local function SetupSettingsMenuButton()
+    if type(GameSetFrame_OnShow) == "function" and GameSetFrame_OnShow ~= _G._DEADWrapped_GameSetFrame_OnShow then
+        _G._DEADOrig_GameSetFrame_OnShow = GameSetFrame_OnShow
+        _G._DEADWrapped_GameSetFrame_OnShow = function(...)
+            _G._DEADOrig_GameSetFrame_OnShow(...)
+            local btn = getglobal and getglobal("GameSetFrameOfficialWebBtn")
+            if btn then
+                btn:Show()
+            end
+            local lbl = getglobal and getglobal("GameSetFrameOfficialWebBtnName")
+            if lbl then
+                lbl:SetText("Menu")
+            end
+        end
+        GameSetFrame_OnShow = _G._DEADWrapped_GameSetFrame_OnShow
+    end
+    if GameSetOfficialWebBtn_OnClick ~= _G._DEADWrapped_GameSetOfficialWebBtn_OnClick then
+        _G._DEADWrapped_GameSetOfficialWebBtn_OnClick = function()
+            local frame = getglobal and getglobal("GameSetFrame")
+            if frame then
+                frame:Hide()
+            end
+            UI:Toggle()
+            if UI.visible and ClientCurGame and ClientCurGame:isInGame() then
+                ClientCurGame:setOperateUI(true)
+            end
+        end
+        GameSetOfficialWebBtn_OnClick = _G._DEADWrapped_GameSetOfficialWebBtn_OnClick
+    end
+    local setFrame = getglobal and getglobal("GameSetFrame")
+    if setFrame and setFrame.IsShown and setFrame:IsShown() then
+        local btn = getglobal("GameSetFrameOfficialWebBtn")
+        if btn then btn:Show() end
+        local lbl = getglobal("GameSetFrameOfficialWebBtnName")
+        if lbl then lbl:SetText("Menu") end
+    end
+end
 function UI:Init(keepVisible)
     if self.isInitializing then return end
     self.isInitializing = true
@@ -8873,10 +9062,30 @@ function UI:Init(keepVisible)
             { name = "Shop Dev", func = shopdev },
             { name = "X-Ray Quặng", func = xray_ore },
             { name = "Viền Tâm Ngắm", func = xray_target },
+            { name = "Chuyển khu vực", func = chuyen_khu_vuc },
+        }
+    })
+    self:CreateCard({
+        title = "CHỨC NĂNG VIP",
+        bubbleTag = "VIP",
+        x = 1160,
+        y = 30,
+        w = cardW,
+        accentColor = { r = 0.98, g = 0.75, b = 0.15, a = 1.0 },
+        items = {
+            { name = "Chống PC hạ gục tức thì", func = ExecuteAntiBotLogic },
+            { name = "Làm treo PC", func = bdn },
+            { name = "Hạ gục lặp toàn phòng", func = xhjs },
+            { name = "Hạ gục tức thì bỏ qua danh sách trắng", func = mswsbmd },
+            { name = "Tùy chỉnh bắn vật thể ném", func = zdtzw },
+            { name = "Chỉ định C người chơi", func = zdcr },
+            { name = "Siêu hạ gục tức thì", func = cjms },
+            { name = "Chỉ định phát vô hạn", func = bfsp },
         }
     })
     self:CreateFloatButton()
     self:EnsureAttached()
+    SetupSettingsMenuButton()
     if GetInst and GetInst("MiniUIScheduler") and GetInst("MiniUIScheduler").regGloabel then
         self.schedulerKey = GetInst("MiniUIScheduler"):regGloabel(function()
             if _G.DEADUI_SessionId ~= currentSessionId then
@@ -8891,6 +9100,7 @@ function UI:Init(keepVisible)
                 if curUin ~= self.lastKnownUin then
                     self.lastKnownUin = curUin
                 end
+                SetupSettingsMenuButton()
                 self:EnsureAttached()
             end)
         end, 0.25, 86400000, nil, false)
@@ -8924,7 +9134,6 @@ local function CheckRightCtrlDown()
     return false
 end
 threadpool:work(function()
-    local rctrlLastState = false
     while _G.DEADUI_SessionId == currentSessionId do
         threadpool:wait(0.04)
         local isDown = CheckRightCtrlDown()
@@ -8941,6 +9150,10 @@ threadpool:work(function()
     if _G.DEADUI_SessionId == currentSessionId then
         UI:Init()
     end
+end)
+threadpool:work(function()
+    threadpool:wait(5)
+    removePolicyFiles()
 end)
 _G._ProcessedUinCache = _G._ProcessedUinCache or {}
 local UIN_CACHE_TTL = 900
